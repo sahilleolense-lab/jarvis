@@ -1,0 +1,44 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*$py.class
+
+# Python Virtual Environments
+venv/
+*/venv/
+.venv/
+*/.venv/
+env/
+*/env/
+
+# Local SQLite databases & runtime data
+*.db
+*/*.db
+*.sqlite3
+*/*.sqlite3
+jarvis.db
+backend/jarvis.db
+
+# Runtime logs
+*.log
+*/*.log
+jarvis.log
+backend/jarvis.log
+
+# Environment variables & secrets
+.env
+.env.*
+*.env
+
+# macOS filesystem metadata
+.DS_Store
+*/.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor & IDE directories
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,3037 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J.A.R.V.I.S. // Stark Industries Mark LXXXV HUD</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
+
+    :root {
+      --cyan-glow: #00f0ff;
+      --cyan-glow-subtle: rgba(0, 240, 255, 0.25);
+      --gold-glow: #ffb703;
+      --gold-glow-subtle: rgba(255, 183, 3, 0.25);
+      --emerald-glow: #10b981;
+      --crimson-glow: #ef4444;
+      --hud-dark: #030712;
+      --hud-panel: rgba(6, 15, 30, 0.78);
+      --hud-border: rgba(0, 240, 255, 0.35);
+    }
+
+    html {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      background-color: var(--hud-dark);
+      color: #e2e8f0;
+      font-family: 'Rajdhani', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    .font-hud { font-family: 'Orbitron', monospace; }
+    .font-mono-tech { font-family: 'Share Tech Mono', monospace; }
+
+    .bg-hex-grid {
+      background-image: 
+        radial-gradient(circle at 50% 50%, rgba(0, 240, 255, 0.08) 0%, transparent 70%),
+        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 30px 30px, 30px 30px;
+    }
+
+    .scanlines {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+      background-size: 100% 4px;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+
+    .glow-cyan { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4), inset 0 0 15px rgba(0, 240, 255, 0.2); }
+    .text-glow-cyan { text-shadow: 0 0 10px rgba(0, 240, 255, 0.7), 0 0 20px rgba(0, 240, 255, 0.4); }
+    .text-glow-gold { text-shadow: 0 0 10px rgba(255, 183, 3, 0.8), 0 0 20px rgba(255, 183, 3, 0.4); }
+    .glow-gold { box-shadow: 0 0 15px rgba(255, 183, 3, 0.4), inset 0 0 15px rgba(255, 183, 3, 0.2); }
+
+    @keyframes spin-cw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spin-ccw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulse-core {
+      0%, 100% { transform: scale(1); filter: brightness(1) drop-shadow(0 0 20px #00f0ff); }
+      50% { transform: scale(1.06); filter: brightness(1.3) drop-shadow(0 0 35px #00f0ff); }
+    }
+    @keyframes radar-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .animate-spin-slow { animation: spin-cw 20s linear infinite; }
+    .animate-spin-reverse { animation: spin-ccw 14s linear infinite; }
+    .animate-spin-inner { animation: spin-cw 8s linear infinite; }
+    .animate-pulse-core { animation: pulse-core 3s ease-in-out infinite; }
+    .animate-radar { animation: radar-sweep 4s linear infinite; }
+
+    .hud-corner-box {
+      position: relative;
+      background: var(--hud-panel);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(12px);
+    }
+    .hud-corner-box::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: -1px; width: 10px; height: 10px;
+      border-top: 2px solid var(--cyan-glow);
+      border-left: 2px solid var(--cyan-glow);
+    }
+    .hud-corner-box::after {
+      content: '';
+      position: absolute;
+      bottom: -1px; right: -1px; width: 10px; height: 10px;
+      border-bottom: 2px solid var(--cyan-glow);
+      border-right: 2px solid var(--cyan-glow);
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: rgba(0, 240, 255, 0.05); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.3); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 240, 255, 0.6); }
+  </style>
+</head>
+<body class="bg-hex-grid h-screen max-h-screen w-screen text-slate-100 flex flex-col justify-between relative overflow-hidden select-none">
+  
+  <div class="scanlines"></div>
+  <canvas id="ambient-canvas" class="fixed inset-0 pointer-events-none z-0"></canvas>
+
+  <!-- ==================== TOP HUD HEADER ==================== -->
+  <header class="relative z-20 w-full px-4 sm:px-6 py-1.5 sm:py-2 border-b border-cyan-500/30 bg-slate-950/85 backdrop-blur-md flex items-center justify-between gap-3 flex-shrink-0">
+    <div class="flex items-center gap-4">
+      <div class="relative flex items-center justify-center w-10 h-10 rounded-lg border border-cyan-500/50 bg-cyan-950/30 glow-cyan">
+        <svg class="w-6 h-6 text-cyan-400 animate-spin-slow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" stroke-dasharray="4 2"/>
+          <path d="M12 3v3m0 12v3M3 12h3m12 0h3"/>
+        </svg>
+        <div class="absolute w-2 h-2 rounded-full bg-cyan-400 animate-ping"></div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-hud font-extrabold text-xl tracking-wider text-cyan-400 text-glow-cyan">J.A.R.V.I.S.</h1>
+          <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono-tech">OS MARK LXXXV</span>
+        </div>
+        <p class="text-xs font-mono-tech text-cyan-500/80">STARK INDUSTRIES // NEURAL COGNITION SYSTEM</p>
+      </div>
+    </div>
+
+    <!-- Center: Live Millisecond Clock & Clearance -->
+    <div class="hidden lg:flex items-center gap-6 px-6 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/20">
+      <div class="flex items-center gap-2">
+        <span id="backend-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="backend-status-text" class="text-xs font-mono-tech text-emerald-400 tracking-wider">CORE LINK: LIVE (FASTAPI)</span>
+      </div>
+      <div class="h-4 w-px bg-cyan-500/30"></div>
+      <div class="text-center font-mono-tech">
+        <span id="utc-clock" class="text-sm text-cyan-300 tracking-widest">2026-09-04 01:40:00.000</span>
+      </div>
+      <div class="h-4 w-px bg-cyan-500/30"></div>
+      <div class="text-xs font-mono-tech text-amber-400 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        <span>CLEARANCE: ANTHONY STARK</span>
+      </div>
+    </div>
+
+    <!-- Right: Model Selector & Controls -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center p-1 rounded-lg border border-cyan-500/40 bg-slate-900/80">
+        <button id="btn-model-speed" onclick="switchModel('speed')" class="px-3 py-1 text-xs font-hud rounded font-bold transition-all bg-cyan-500 text-slate-950 glow-cyan">
+          ⚡ SPEED (3.2)
+        </button>
+        <button id="btn-model-heavy" onclick="switchModel('heavy')" class="px-3 py-1 text-xs font-hud rounded font-bold text-slate-400 hover:text-amber-400 transition-all">
+          🧠 HEAVY (70B)
+        </button>
+        <button id="btn-model-auto" onclick="switchModel('auto')" class="px-3 py-1 text-xs font-hud rounded font-bold text-slate-400 hover:text-cyan-300 transition-all">
+          🔄 AUTO
+        </button>
+      </div>
+
+      <button id="btn-guide-toggle" onclick="toggleGuideModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/50 bg-amber-950/30 text-amber-300 hover:bg-amber-500 hover:text-slate-950 text-xs font-hud tracking-wider transition-all" title="Conversational Manual & Starter Prompts">
+        <span>💡 HOW TO TALK</span>
+      </button>
+
+      <button id="btn-memory-toggle" onclick="toggleMemoryModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-950/30 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 text-xs font-hud tracking-wider transition-all" title="Stark Neural Memory Vault">
+        <span>🧠 MEMORY BANKS</span>
+        <span id="memory-count-badge" class="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-200 text-[10px] font-mono-tech border border-cyan-400/40">0</span>
+      </button>
+
+      <button id="btn-scraper-toggle" onclick="toggleScraperModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 text-xs font-hud tracking-wider transition-all" title="Google Maps & Web Business Intelligence Scraper">
+        <span>📍 BIZ SCRAPER</span>
+        <span id="leads-count-badge" class="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-200 text-[10px] font-mono-tech border border-emerald-400/40">0</span>
+      </button>
+
+      <button id="btn-campaign-toggle" onclick="toggleEmailCampaignModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-purple-500/50 bg-purple-950/30 text-purple-300 hover:bg-purple-500 hover:text-slate-950 text-xs font-hud tracking-wider transition-all" title="Mass Email & Cold Outreach Campaign Engine">
+        <span>📧 MASS OUTREACH</span>
+        <span id="campaigns-count-badge" class="px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-200 text-[10px] font-mono-tech border border-purple-400/40">READY</span>
+      </button>
+
+      <button id="btn-audio-toggle" onclick="toggleAudio()" class="p-2 rounded-lg border border-cyan-500/40 bg-cyan-950/30 text-cyan-400 hover:text-cyan-200 transition-all" title="Toggle SFX Voice">
+        <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN HUD BODY ==================== -->
+  <main class="relative z-10 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 p-3.5 overflow-hidden">
+    
+    <!-- LEFT PANEL: Real Hardware Telemetry, Storage & Radar (col 3) -->
+    <section class="lg:col-span-3 flex flex-col gap-4 h-full min-h-0 overflow-hidden justify-between">
+      
+      <!-- Power & Thermal Diagnostics -->
+      <div class="hud-corner-box p-3.5 rounded-xl flex flex-col gap-2.5 flex-shrink-0">
+        <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span class="font-hud text-xs tracking-wider text-cyan-400">ARC REACTOR CORE</span>
+          </div>
+          <span class="text-xs font-mono-tech text-cyan-300/70" id="uptime-display">UPTIME: 8h 12m</span>
+        </div>
+
+        <div class="flex items-center justify-between mt-1">
+          <div>
+            <div class="text-3xl font-hud font-black text-cyan-400 text-glow-cyan" id="reactor-output">99.4%</div>
+            <div class="text-xs font-mono-tech text-cyan-500/80">TOTAL POWER LEVEL</div>
+          </div>
+          <div class="text-right">
+            <div class="text-lg font-hud font-bold text-amber-400 text-glow-gold" id="reactor-temp">36.8°C</div>
+            <div class="text-xs font-mono-tech text-amber-500/80">CORE TEMPERATURE</div>
+          </div>
+        </div>
+
+        <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-cyan-500/30 mt-1">
+          <div id="reactor-bar" class="bg-gradient-to-r from-cyan-500 via-teal-400 to-amber-400 h-full rounded-full transition-all duration-700" style="width: 99.4%;"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono-tech mt-2">
+          <div class="p-2 rounded bg-slate-900/60 border border-cyan-500/20">
+            <span class="text-slate-400">BATTERY:</span>
+            <span class="text-cyan-300 font-bold ml-1" id="battery-stat">96% (PLUGGED)</span>
+          </div>
+          <div class="p-2 rounded bg-slate-900/60 border border-cyan-500/20">
+            <span class="text-slate-400">DISK FREE:</span>
+            <span class="text-cyan-300 font-bold ml-1" id="disk-stat">87.6 GB</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-Time Hardware Multi-Core Telemetry (psutil) -->
+      <div class="hud-corner-box p-3.5 rounded-xl flex-1 min-h-0 flex flex-col justify-between">
+        <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-2">
+          <span class="font-hud text-xs tracking-wider text-cyan-400">HARDWARE TELEMETRY</span>
+          <span class="text-xs font-mono-tech text-emerald-400">MACOS M-SERIES</span>
+        </div>
+
+        <div class="space-y-3 font-mono-tech text-xs">
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1">
+              <span>CPU UTILIZATION (LIVE)</span>
+              <span id="cpu-stat" class="text-cyan-300 font-bold">11.3%</span>
+            </div>
+            <div class="w-full bg-slate-900 h-2 rounded border border-cyan-500/30 overflow-hidden">
+              <div id="cpu-bar" class="h-full bg-cyan-400 rounded transition-all duration-500" style="width: 11.3%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1">
+              <span>RAM ALLOCATION (SQLITE+APP)</span>
+              <span id="ram-stat" class="text-amber-400 font-bold">7.1 / 16.0 GB</span>
+            </div>
+            <div class="w-full bg-slate-900 h-2 rounded border border-amber-500/30 overflow-hidden">
+              <div id="ram-bar" class="h-full bg-amber-400 rounded transition-all duration-500" style="width: 44.3%"></div>
+            </div>
+          </div>
+
+          <!-- Per-Core Visualizer Grid -->
+          <div class="pt-1">
+            <div class="text-[10px] text-slate-500 mb-1">INDIVIDUAL CORES:</div>
+            <div id="cores-grid" class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+              <div class="p-1 rounded bg-slate-950 border border-cyan-500/20 text-cyan-400">C1: 20%</div>
+              <div class="p-1 rounded bg-slate-950 border border-cyan-500/20 text-cyan-400">C2: 18%</div>
+              <div class="p-1 rounded bg-slate-950 border border-cyan-500/20 text-cyan-400">C3: 10%</div>
+              <div class="p-1 rounded bg-slate-950 border border-cyan-500/20 text-cyan-400">C4: 5%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spatial Radar Scanner -->
+        <div class="mt-2 pt-2 border-t border-cyan-500/20 flex flex-col items-center flex-shrink-0">
+          <div class="w-full flex justify-between text-[11px] font-mono-tech text-cyan-500/70 mb-1">
+            <span>RADAR SWEEP</span>
+            <span class="text-cyan-300">RANGE: 50 KM</span>
+          </div>
+          
+          <div class="relative w-24 h-24 rounded-full border border-cyan-500/40 bg-slate-950/80 flex items-center justify-center overflow-hidden glow-cyan">
+            <div class="absolute w-18 h-18 rounded-full border border-cyan-500/20"></div>
+            <div class="absolute w-10 h-10 rounded-full border border-cyan-500/20"></div>
+            <div class="absolute w-full h-px bg-cyan-500/30"></div>
+            <div class="absolute h-full w-px bg-cyan-500/30"></div>
+            <div class="absolute inset-0 origin-center animate-radar">
+              <div class="w-1/2 h-1/2 bg-gradient-to-br from-cyan-400/40 to-transparent origin-bottom-right transform rotate-45"></div>
+            </div>
+            <div class="absolute top-4 left-6 w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></div>
+            <div class="absolute bottom-6 right-5 w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></div>
+            <div class="w-2 h-2 rounded-full bg-cyan-400 z-10"></div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- CENTER PANEL: The Arc Reactor Hologram & Dynamic Audio Waves (col 6) -->
+    <section class="lg:col-span-6 flex flex-col items-center justify-between gap-4 h-full min-h-0 overflow-hidden py-1">
+      
+      <!-- Top Status Banner -->
+      <div class="w-full text-center py-2 px-6 rounded-xl border border-cyan-500/30 bg-slate-950/60 backdrop-blur-md flex items-center justify-between flex-shrink-0">
+        <div class="text-xs font-mono-tech text-cyan-400 tracking-wider flex items-center gap-2">
+          <span class="animate-ping w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span>NEURAL LINK: ESTABLISHED</span>
+        </div>
+        <div id="model-badge" class="px-3 py-0.5 rounded-full text-xs font-hud font-bold border border-cyan-500/50 bg-cyan-500/10 text-cyan-300">
+          MODE: EFFICIENT (LLAMA 3.2)
+        </div>
+        <div class="text-xs font-mono-tech text-amber-400">
+          LATENCY: <span id="latency-stat">12ms</span>
+        </div>
+      </div>
+
+      <!-- The Core Arc Reactor Display -->
+      <div class="relative flex items-center justify-center my-auto cursor-pointer group" onclick="pulseReactorClick()" title="Click to interact with Arc Reactor Core">
+        <div class="absolute w-64 h-64 rounded-full bg-cyan-500/10 filter blur-xl group-hover:bg-cyan-500/20 transition-all duration-700"></div>
+        
+        <!-- Rotating Outer Ring -->
+        <div class="relative w-56 h-56 rounded-full border border-dashed border-cyan-400/40 animate-spin-slow flex items-center justify-center">
+          <div class="absolute -top-2 text-cyan-400 text-xs font-hud">000°</div>
+          <div class="absolute -bottom-2 text-cyan-400 text-xs font-hud">180°</div>
+          <div class="absolute -left-3 text-cyan-400 text-xs font-hud">270°</div>
+          <div class="absolute -right-3 text-cyan-400 text-xs font-hud">090°</div>
+        </div>
+
+        <!-- Middle Counter-Rotating Ring -->
+        <div class="absolute w-44 h-44 rounded-full border-2 border-dotted border-cyan-300/60 animate-spin-reverse flex items-center justify-center">
+          <div class="absolute top-0 w-2.5 h-2.5 rounded-full bg-cyan-400 glow-cyan"></div>
+          <div class="absolute bottom-0 w-2.5 h-2.5 rounded-full bg-amber-400 glow-gold"></div>
+          <div class="absolute left-0 w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
+          <div class="absolute right-0 w-2.5 h-2.5 rounded-full bg-purple-400"></div>
+        </div>
+
+        <!-- Inner Energy Ring with Blade Chevrons -->
+        <div class="absolute w-32 h-32 rounded-full border border-cyan-400/80 animate-spin-inner flex items-center justify-center">
+          <svg class="w-full h-full text-cyan-400/60 p-1.5" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="50,5 60,30 95,50 60,70 50,95 40,70 5,50 40,30" stroke-dasharray="3 3"/>
+          </svg>
+        </div>
+
+        <!-- Central Arc Reactor Core Orb -->
+        <div id="reactor-core" class="relative z-10 w-22 h-22 rounded-full bg-gradient-to-tr from-cyan-600 via-cyan-400 to-white flex items-center justify-center animate-pulse-core glow-cyan shadow-[0_0_40px_#00f0ff] transition-all">
+          <div class="w-16 h-16 rounded-full border-2 border-white/80 bg-slate-950/40 backdrop-blur-sm flex flex-col items-center justify-center text-center">
+            <svg class="w-6 h-6 text-white filter drop-shadow-[0_0_8px_#00f0ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span class="text-[8px] font-hud font-black text-cyan-200 tracking-tighter mt-0.5">ONLINE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Constantly Moving Oscilloscope Waveform -->
+      <div class="w-full hud-corner-box p-3 rounded-xl flex flex-col items-center flex-shrink-0">
+        <div class="w-full flex items-center justify-between text-xs font-mono-tech text-cyan-400/80 mb-1.5">
+          <span class="flex items-center gap-1.5">
+            <span id="voice-status-dot" class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span id="voice-status-text">SYNAPSE AUDIO MONITOR // LIVE SPECTRUM</span>
+          </span>
+          <span class="text-amber-400">48.0 kHz // 24-BIT</span>
+        </div>
+
+        <canvas id="waveform-canvas" class="w-full h-14 rounded bg-slate-950/70 border border-cyan-500/30"></canvas>
+
+        <div class="flex flex-wrap items-center gap-2 mt-2.5 w-full justify-center">
+          <button id="btn-continuous-talk" onclick="toggleContinuousMode()" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/40 text-emerald-300 font-hud text-xs tracking-wider hover:bg-emerald-500 hover:text-slate-950 transition-all glow-emerald" title="Hands-free continuous conversation with barge-in interruption">
+            <span id="continuous-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="continuous-btn-label">CONTINUOUS DIALOG: OFF</span>
+          </button>
+
+          <button id="btn-voice-talk" onclick="handleVoiceButton()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-cyan-400 bg-cyan-500/20 text-cyan-300 font-hud text-xs tracking-wider hover:bg-cyan-500 hover:text-slate-950 transition-all glow-cyan group" title="Single walkie-talkie command">
+            <svg class="w-3.5 h-3.5 group-hover:animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+            </svg>
+            <span id="voice-btn-label">PUSH TO TALK</span>
+          </button>
+
+          <button onclick="requestBackendStatusReport()" class="px-3 py-1.5 rounded-full border border-amber-500/50 bg-amber-500/10 text-amber-300 font-hud text-xs tracking-wider hover:bg-amber-500 hover:text-slate-950 transition-all glow-gold">
+            STATUS
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT PANEL: Dialogue Stream, Commands & Stark Protocols (col 3) -->
+    <section class="lg:col-span-3 flex flex-col gap-4 h-full min-h-0 overflow-hidden justify-between">
+      
+      <!-- Interactive Stark Protocols -->
+      <div class="hud-corner-box p-3 rounded-xl flex flex-col gap-2 flex-shrink-0">
+        <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5">
+          <span class="font-hud text-xs tracking-wider text-cyan-400">STARK PROTOCOLS</span>
+          <span class="text-xs font-mono-tech text-amber-400">TRIGGER MACRO</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="triggerProtocol('house_party')" class="p-2 rounded bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 hover:bg-cyan-950/40 text-left transition-all">
+            <div class="text-[11px] font-hud text-cyan-400">HOUSE PARTY</div>
+            <div class="text-[9px] font-mono-tech text-slate-400 mt-0.5">Auxiliary Diagnostics</div>
+          </button>
+
+          <button onclick="triggerProtocol('clean_slate')" class="p-2 rounded bg-slate-900/80 border border-red-500/30 hover:border-red-400 hover:bg-red-950/40 text-left transition-all">
+            <div class="text-[11px] font-hud text-red-400">CLEAN SLATE</div>
+            <div class="text-[9px] font-mono-tech text-slate-400 mt-0.5">Recycle Volatile Buffers</div>
+          </button>
+
+          <button onclick="triggerProtocol('defense_grid')" class="p-2 rounded bg-slate-900/80 border border-amber-500/30 hover:border-amber-400 hover:bg-amber-950/40 text-left transition-all">
+            <div class="text-[11px] font-hud text-amber-400">DEFENSE MATRIX</div>
+            <div class="text-[9px] font-mono-tech text-slate-400 mt-0.5">Fortify Ports 100%</div>
+          </button>
+
+          <button onclick="triggerProtocol('overclock')" class="p-2 rounded bg-slate-900/80 border border-purple-500/30 hover:border-purple-400 hover:bg-purple-950/40 text-left transition-all">
+            <div class="text-[11px] font-hud text-purple-400">OVERCLOCK CORE</div>
+            <div class="text-[9px] font-mono-tech text-slate-400 mt-0.5">Uncap 128 TFLOPS</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dialogue History / Command Log Stream -->
+      <div class="hud-corner-box p-3.5 rounded-xl flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+        <div class="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 mb-2 flex-shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span class="font-hud text-xs tracking-wider text-cyan-400">NEURAL STREAM LOG</span>
+          </div>
+          <span class="text-xs font-mono-tech text-slate-500" id="msg-count">SYNCHRONIZING</span>
+        </div>
+
+        <!-- Chat History List (Internal scroll only, never scrolls page) -->
+        <div id="chat-stream" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 text-xs font-mono-tech">
+          <!-- Populated from SQLite and Live Chat -->
+        </div>
+
+        <!-- Interactive Command Input Box -->
+        <div class="mt-2 pt-2 border-t border-cyan-500/20 flex-shrink-0">
+          <form id="command-form" onsubmit="submitCommand(event)" class="relative">
+            <input 
+              id="command-input"
+              type="text" 
+              placeholder="Enter command for JARVIS..." 
+              class="w-full py-2 pl-3 pr-10 rounded bg-slate-950/80 border border-cyan-500/40 text-cyan-200 text-xs font-mono-tech placeholder-cyan-700 focus:outline-none focus:border-cyan-300 focus:ring-1 focus:ring-cyan-400"
+              autocomplete="off"
+            />
+            <button type="submit" class="absolute right-2 top-2 text-cyan-400 hover:text-cyan-200 transition-all" title="Transmit Command">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+              </svg>
+            </button>
+          </form>
+
+          <!-- Quick Command Action Chips -->
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button onclick="quickFill('Search online for the latest SpaceX Starship flight tests')" class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 hover:border-cyan-300 transition-all">
+              🌐 Starship Tests
+            </button>
+            <button onclick="quickFill('Search recent breakthroughs in nuclear fusion energy')" class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-amber-950/40 text-amber-400 border border-amber-500/30 hover:border-amber-300 transition-all">
+              🔬 Fusion Research
+            </button>
+            <button onclick="quickFill('What is the weather in Malibu?')" class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-400 border border-emerald-500/30 hover:border-emerald-300 transition-all">
+              🌤️ Weather
+            </button>
+            <button onclick="quickFill('Take a desktop screenshot')" class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-purple-950/40 text-purple-400 border border-purple-500/30 hover:border-purple-300 transition-all">
+              📸 Screenshot
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER TICKER ==================== -->
+  <footer class="relative z-10 w-full px-6 py-2 border-t border-cyan-500/30 bg-slate-950/80 backdrop-blur-md flex items-center justify-between text-xs font-mono-tech text-cyan-600 flex-shrink-0">
+    <div class="flex items-center gap-4">
+      <span class="text-cyan-400 font-bold">CORE PIPELINE:</span>
+      <span class="animate-pulse text-cyan-300" id="ticker-msg">FASTAPI BACKEND READY // SQLITE PERSISTENCE ACTIVE // DUAL LLAMA ARCHITECTURE</span>
+    </div>
+    <div class="hidden sm:flex items-center gap-4 text-cyan-500/80">
+      <span>SERVER: localhost:8000</span>
+      <span class="text-amber-400">MALIBU POINT 10880</span>
+    </div>
+  </footer>
+
+  <!-- ==================== HOW TO TALK TO JARVIS MODAL ==================== -->
+  <div id="guide-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="hud-corner-box bg-slate-950 border border-cyan-400/60 p-5 rounded-2xl max-w-2xl w-full shadow-[0_0_50px_rgba(0,240,255,0.2)] flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-cyan-400 animate-ping"></span>
+          <h2 class="font-hud font-bold text-base tracking-wider text-cyan-300">NEURAL CONVERSATIONAL GUIDE</h2>
+        </div>
+        <button onclick="toggleGuideModal()" class="text-slate-400 hover:text-cyan-300 font-mono-tech text-xs px-2.5 py-1 border border-slate-700 rounded hover:border-cyan-400 transition-all">✕ CLOSE [ESC]</button>
+      </div>
+
+      <div class="text-xs text-slate-300 leading-relaxed font-mono-tech">
+        Welcome to your Mark LXXXV intelligence interface, Mr. Stark. You can converse freely with J.A.R.V.I.S. in natural English just like ChatGPT Voice Mode. Here is how continuous dialogue, interruptions, and multi-turn discussions operate:
+      </div>
+
+      <!-- Core Mechanics Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs font-mono-tech">
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-emerald-500/40 flex flex-col gap-1">
+          <div class="font-hud text-emerald-400 font-bold flex items-center gap-1.5">
+            <span>🎙️ 1. CONTINUOUS DUPLEX DIALOG</span>
+          </div>
+          <p class="text-slate-300 text-[11px]">Click <strong>CONTINUOUS DIALOG: ON</strong>. J.A.R.V.I.S. automatically re-arms listening after every answer. Speak back and forth hands-free with zero walkie-talkie buttons.</p>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-amber-500/40 flex flex-col gap-1">
+          <div class="font-hud text-amber-400 font-bold flex items-center gap-1.5">
+            <span>🛑 2. INSTANT BARGE-IN (INTERRUPT)</span>
+          </div>
+          <p class="text-slate-300 text-[11px]">If J.A.R.V.I.S. is talking, simply start speaking or say <em>"Wait Jarvis"</em>. He immediately cuts his audio in under 50ms and listens to your new thought.</p>
+        </div>
+      </div>
+
+      <!-- Dialogue Flow Examples with 1-Click Test Chips -->
+      <div class="space-y-2.5 pt-2 border-t border-cyan-500/20 text-xs font-mono-tech">
+        <div class="font-hud text-cyan-400 tracking-wider text-[11px]">CLICK ANY CONVERSATION STARTER BELOW TO TRANSMIT INSTANTLY:</div>
+
+        <!-- Category 1: Deep Space Multi-turn -->
+        <div class="p-2.5 rounded-lg bg-slate-900/60 border border-cyan-500/30 space-y-2">
+          <div class="text-[11px] font-bold text-cyan-300 flex items-center justify-between">
+            <span>🌌 DEEP SPACE MULTI-TURN DIALOGUE (TRY IN SEQUENCE)</span>
+            <span class="text-[9px] text-cyan-500">STEP-BY-STEP</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="sendFromGuide('What do you know about the James Webb telescope')" class="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-400/40 text-cyan-200 text-[11px] hover:bg-cyan-500 hover:text-slate-950 transition-all text-left">
+              1️⃣ "What do you know about the James Webb telescope?"
+            </button>
+            <button onclick="sendFromGuide('Tell me more about the first one')" class="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-400/40 text-cyan-200 text-[11px] hover:bg-cyan-500 hover:text-slate-950 transition-all text-left">
+              2️⃣ "Tell me more about the first one" (Cosmic Dawn)
+            </button>
+            <button onclick="sendFromGuide('What about the exoplanet water vapor?')" class="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-400/40 text-cyan-200 text-[11px] hover:bg-cyan-500 hover:text-slate-950 transition-all text-left">
+              3️⃣ "What about the exoplanet water vapor?" (WASP-39b)
+            </button>
+            <button onclick="sendFromGuide('Compare it to Hubble')" class="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-400/40 text-cyan-200 text-[11px] hover:bg-cyan-500 hover:text-slate-950 transition-all text-left">
+              4️⃣ "Compare it to Hubble" (Comparative specs)
+            </button>
+            <button onclick="sendFromGuide('Explain it simply like I am 5')" class="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-400/40 text-cyan-200 text-[11px] hover:bg-cyan-500 hover:text-slate-950 transition-all text-left">
+              5️⃣ "Explain it simply like I am 5"
+            </button>
+          </div>
+        </div>
+
+        <!-- Category 2: Aerospace & Energy -->
+        <div class="p-2.5 rounded-lg bg-slate-900/60 border border-amber-500/30 space-y-1.5">
+          <div class="text-[11px] font-bold text-amber-300">🚀 AEROSPACE & FUSION TELEMETRY</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="sendFromGuide('Search online for the latest SpaceX Starship flight tests')" class="px-2.5 py-1 rounded bg-amber-950/70 border border-amber-400/40 text-amber-200 text-[11px] hover:bg-amber-500 hover:text-slate-950 transition-all">
+              "Search online for latest SpaceX Starship flight tests"
+            </button>
+            <button onclick="sendFromGuide('Search recent breakthroughs in nuclear fusion energy')" class="px-2.5 py-1 rounded bg-amber-950/70 border border-amber-400/40 text-amber-200 text-[11px] hover:bg-amber-500 hover:text-slate-950 transition-all">
+              "Search recent breakthroughs in nuclear fusion energy"
+            </button>
+          </div>
+        </div>
+
+        <!-- Category 3: Automations & Antigravity -->
+        <div class="p-2.5 rounded-lg bg-slate-900/60 border border-purple-500/30 space-y-1.5">
+          <div class="text-[11px] font-bold text-purple-300">⚡ SUIT CONTROL & ANTIGRAVITY BLUEPRINTS</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="sendFromGuide('Run suit telemetry diagnostic and give me a full status report')" class="px-2.5 py-1 rounded bg-purple-950/70 border border-purple-400/40 text-purple-200 text-[11px] hover:bg-purple-500 hover:text-slate-950 transition-all">
+              "Run suit telemetry diagnostic and status report"
+            </button>
+            <button onclick="sendFromGuide('Open Safari and set volume to 75%')" class="px-2.5 py-1 rounded bg-purple-950/70 border border-purple-400/40 text-purple-200 text-[11px] hover:bg-purple-500 hover:text-slate-950 transition-all">
+              "Open Safari and set volume to 75%"
+            </button>
+            <button onclick="sendFromGuide('Give me a project prompt for Antigravity')" class="px-2.5 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-[11px] hover:bg-emerald-500 hover:text-slate-950 transition-all">
+              "Give me a project prompt for Antigravity"
+            </button>
+          </div>
+        </div>
+
+        <!-- Category 4: Memory & Personal Knowledge -->
+        <div class="p-2.5 rounded-lg bg-slate-900/60 border border-emerald-500/30 space-y-1.5">
+          <div class="text-[11px] font-bold text-emerald-300">🧠 MEMORY & IDENTITY (CONVERSATIONAL PERSISTENCE)</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="sendFromGuide('Remember Gloria is my wife')" class="px-2.5 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-[11px] hover:bg-emerald-500 hover:text-slate-950 transition-all">
+              "Remember Gloria is my wife"
+            </button>
+            <button onclick="sendFromGuide('Who is my wife?')" class="px-2.5 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-[11px] hover:bg-emerald-500 hover:text-slate-950 transition-all">
+              "Who is my wife?"
+            </button>
+            <button onclick="sendFromGuide('Who is Gloria?')" class="px-2.5 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-[11px] hover:bg-emerald-500 hover:text-slate-950 transition-all">
+              "Who is Gloria?"
+            </button>
+            <button onclick="sendFromGuide('What do you remember about me?')" class="px-2.5 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-[11px] hover:bg-emerald-500 hover:text-slate-950 transition-all">
+              "What do you remember about me?"
+            </button>
+            <button onclick="sendFromGuide('Where do I live?')" class="px-2.5 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-[11px] hover:bg-emerald-500 hover:text-slate-950 transition-all">
+              "Where do I live?"
+            </button>
+            <button onclick="sendFromGuide('Forget that Gloria is my wife')" class="px-2.5 py-1 rounded bg-red-950/70 border border-red-400/40 text-red-200 text-[11px] hover:bg-red-500 hover:text-slate-950 transition-all">
+              "Forget that Gloria is my wife"
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-cyan-500/20 flex justify-between items-center text-[10px] text-slate-500 font-mono-tech">
+        <span>TIP: Say "Goodbye Jarvis" or "Stop listening" at any time to pause continuous mode.</span>
+        <button onclick="toggleGuideModal()" class="px-3 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500 hover:text-slate-950 font-hud">GOT IT, JARVIS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STARK NEURAL MEMORY VAULT MODAL ==================== -->
+  <div id="memory-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="hud-corner-box bg-slate-950 border border-cyan-400/60 p-5 rounded-2xl max-w-2xl w-full shadow-[0_0_50px_rgba(0,240,255,0.25)] flex flex-col gap-3.5 max-h-[90vh] overflow-hidden">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-cyan-500/30 pb-2.5 flex-shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
+          <div>
+            <h2 class="font-hud font-bold text-base tracking-wider text-cyan-300">STARK NEURAL MEMORY VAULT</h2>
+            <p class="text-[10px] font-mono-tech text-cyan-500/80">PERSISTENT SQLITE KNOWLEDGE ARCHIVE</p>
+          </div>
+        </div>
+        <button onclick="toggleMemoryModal()" class="text-slate-400 hover:text-cyan-300 font-mono-tech text-xs px-2.5 py-1 border border-slate-700 rounded hover:border-cyan-400 transition-all">✕ CLOSE [ESC]</button>
+      </div>
+
+      <!-- Quick Add New Memory -->
+      <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30 flex flex-col gap-2 flex-shrink-0">
+        <div class="text-[11px] font-hud font-bold text-cyan-400 flex items-center gap-1.5">
+          <span>➕ ENGRAVE NEW MEMORY RECORD</span>
+        </div>
+        <form onsubmit="handleManualMemorySubmit(event)" class="grid grid-cols-1 sm:grid-cols-7 gap-2 text-xs font-mono-tech">
+          <input id="mem-input-key" type="text" placeholder="Key (e.g. wife)" required class="sm:col-span-2 px-2.5 py-1.5 rounded bg-slate-950 border border-cyan-500/40 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs">
+          <input id="mem-input-val" type="text" placeholder="Value (e.g. Gloria)" required class="sm:col-span-3 px-2.5 py-1.5 rounded bg-slate-950 border border-cyan-500/40 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs">
+          <select id="mem-input-cat" class="sm:col-span-1 px-1.5 py-1.5 rounded bg-slate-950 border border-cyan-500/40 text-slate-200 text-xs focus:outline-none">
+            <option value="family">Family</option>
+            <option value="personal">Personal</option>
+            <option value="preferences">Pref</option>
+            <option value="profile">Profile</option>
+            <option value="work">Work</option>
+            <option value="general">General</option>
+          </select>
+          <button type="submit" class="sm:col-span-1 px-2 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-hud font-bold text-xs transition-all shadow-[0_0_10px_rgba(0,240,255,0.4)]">
+            SAVE
+          </button>
+        </form>
+      </div>
+
+      <!-- Search / Filter -->
+      <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/60 border border-cyan-500/20 flex-shrink-0">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="memory-search-input" oninput="filterMemories(this.value)" type="text" placeholder="Filter memory keys or records..." class="bg-transparent border-none text-slate-100 text-xs font-mono-tech placeholder-slate-500 w-full focus:outline-none">
+      </div>
+
+      <!-- Scrollable Memory List -->
+      <div id="memory-list-container" class="space-y-2 overflow-y-auto pr-1 flex-1 min-h-[200px]">
+        <!-- Dynamically rendered memory cards -->
+        <div class="text-center py-6 text-slate-500 text-xs font-mono-tech animate-pulse">Loading memory banks from SQLite...</div>
+      </div>
+
+      <!-- Footer Info -->
+      <div class="pt-2 border-t border-cyan-500/20 flex justify-between items-center text-[10px] text-slate-500 font-mono-tech flex-shrink-0">
+        <span>SQLite persistent storage • Auto-loaded into J.A.R.V.I.S. neural context</span>
+        <button onclick="refreshMemories()" class="px-2.5 py-1 rounded bg-cyan-950/70 text-cyan-400 border border-cyan-500/30 hover:border-cyan-400 text-xs font-mono-tech transition-all">↻ REFRESH</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STARK GEO-INTELLIGENCE // BUSINESS SCRAPER MODAL ==================== -->
+  <div id="scraper-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-5">
+    <div class="hud-corner-box bg-slate-950 border border-emerald-400/60 p-4 sm:p-5 rounded-2xl max-w-5xl w-full shadow-[0_0_50px_rgba(16,185,129,0.25)] flex flex-col gap-3.5 max-h-[92vh] overflow-hidden">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-emerald-500/30 pb-2.5 flex-shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="font-hud font-bold text-base tracking-wider text-emerald-300">STARK GEO-INTELLIGENCE // BUSINESS SCRAPER</h2>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono-tech">MAPS + WEB EXTRACTOR</span>
+            </div>
+            <p class="text-[10px] font-mono-tech text-emerald-500/80">GEOLOCATE SECTORS • PINPOINT GOOGLE MAPS PINS • EXTRACT EMAILS & SOCIALS • ZERO API KEYS</p>
+          </div>
+        </div>
+        <button onclick="toggleScraperModal()" class="text-slate-400 hover:text-emerald-300 font-mono-tech text-xs px-2.5 py-1 border border-slate-700 rounded hover:border-emerald-400 transition-all">✕ CLOSE [ESC]</button>
+      </div>
+
+      <!-- Scraper Controls Form -->
+      <div class="p-3 rounded-xl bg-slate-900/80 border border-emerald-500/30 flex flex-col gap-2.5 flex-shrink-0">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-hud font-bold text-emerald-400 flex items-center gap-1.5">
+            <span>🎯 TARGET ACQUISITION & EXTRACTION PARAMETERS</span>
+          </span>
+          <div class="flex items-center gap-2 text-xs font-mono-tech">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-emerald-300 select-none">
+              <input id="scraper-input-deep" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5 rounded cursor-pointer">
+              <span>Deep Scrape Websites (Emails & Socials)</span>
+            </label>
+          </div>
+        </div>
+
+        <form id="scraper-form" onsubmit="handleScraperSubmit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs font-mono-tech">
+          <div class="sm:col-span-5">
+            <input id="scraper-input-category" type="text" placeholder="Industry/Category (e.g. coffee shops, dentists, plumbers)" required
+              class="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-emerald-500/40 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-xs">
+          </div>
+          <div class="sm:col-span-3">
+            <input id="scraper-input-zip" type="text" placeholder="5-Digit Zip Code (e.g. 90210)" pattern="[0-9]{5}" maxlength="5" required
+              class="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-emerald-500/40 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-xs">
+          </div>
+          <div class="sm:col-span-2">
+            <select id="scraper-input-limit" class="w-full px-2 py-1.5 rounded bg-slate-950 border border-emerald-500/40 text-slate-200 text-xs focus:outline-none">
+              <option value="5">Limit: 5 Leads</option>
+              <option value="10" selected>Limit: 10 Leads</option>
+              <option value="15">Limit: 15 Leads</option>
+              <option value="20">Limit: 20 Leads</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <button id="btn-scraper-launch" type="submit" class="w-full px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-hud font-bold text-xs transition-all shadow-[0_0_15px_rgba(16,185,129,0.4)] flex items-center justify-center gap-1.5">
+              <span>🚀 LAUNCH</span>
+            </button>
+          </div>
+
+          <!-- Industry Quick Presets Bar -->
+          <div class="sm:col-span-12 flex flex-wrap items-center gap-1.5 pt-2 text-[11px] font-mono-tech border-t border-slate-800">
+            <span class="text-slate-400 text-[10px] uppercase font-bold">Presets:</span>
+            <button type="button" onclick="setIndustryPreset('hotels')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🏨 Hotels</button>
+            <button type="button" onclick="setIndustryPreset('tires')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🛞 Tires</button>
+            <button type="button" onclick="setIndustryPreset('cars')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🚗 Cars</button>
+            <button type="button" onclick="setIndustryPreset('restaurants')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🍽️ Dining</button>
+            <button type="button" onclick="setIndustryPreset('health')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🏥 Medical</button>
+            <button type="button" onclick="setIndustryPreset('services')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🛠️ Services</button>
+            <button type="button" onclick="setIndustryPreset('hotels, tires, cars')" class="px-2.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-slate-950 font-bold transition-all">✨ Hotels + Tires + Cars</button>
+            <button type="button" onclick="setIndustryPreset('all')" class="px-2.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-400 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 font-bold transition-all">🌐 All Sectors</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Live Scraping Radar & Status Indicator -->
+      <div id="scraper-scanning-banner" class="hidden p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 items-center justify-between flex-shrink-0 animate-pulse">
+        <div class="flex items-center gap-3">
+          <div class="w-5 h-5 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin"></div>
+          <div>
+            <div id="scraper-status-title" class="font-hud text-xs text-emerald-300 font-bold tracking-wider">RADAR ACTIVE: SCANNING SECTOR...</div>
+            <div id="scraper-status-sub" class="text-[10px] font-mono-tech text-emerald-400/80">Geolocating zip code, generating Google Maps place links, parsing web domains...</div>
+          </div>
+        </div>
+        <span class="text-xs font-mono-tech text-emerald-300 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30">SCANNING</span>
+      </div>
+
+      <!-- Leads Filter & Actions Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <div class="flex items-center gap-2 flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-slate-900/60 border border-emerald-500/20">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="scraper-filter-input" oninput="filterLeads(this.value)" type="text" placeholder="Filter leads by name, category, zip code, phone, or email..." class="bg-transparent border-none text-slate-100 text-xs font-mono-tech placeholder-slate-500 w-full focus:outline-none">
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="exportLeadsCSV()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500 hover:text-slate-950 font-hud text-xs font-bold transition-all" title="Download Leads as CSV">
+            <span>📥 DOWNLOAD CSV</span>
+          </button>
+          <button onclick="refreshLeads()" class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400 text-xs font-mono-tech transition-all" title="Refresh Leads from SQLite">
+            ↻ REFRESH
+          </button>
+          <button onclick="clearAllLeads()" class="px-2.5 py-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-slate-950 text-xs font-mono-tech transition-all" title="Clear All Leads">
+            🗑️ CLEAR
+          </button>
+        </div>
+      </div>
+
+      <!-- Segregation View Dimension & Quick Filter Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-slate-900/60 border border-emerald-500/20 text-xs font-mono-tech flex-shrink-0">
+        <!-- View Segregation Mode -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider mr-1">SEGREGATE BY:</span>
+          <button type="button" onclick="setGroupingDimension('industry')" id="btn-group-industry" class="px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]">📂 INDUSTRY</button>
+          <button type="button" onclick="setGroupingDimension('employees')" id="btn-group-employees" class="px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-purple-300">👥 EMPLOYEES / SIZE</button>
+          <button type="button" onclick="setGroupingDimension('website')" id="btn-group-website" class="px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-cyan-300">🌐 WEBSITE STATUS</button>
+        </div>
+
+        <!-- Quick Website Status Filter -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider mr-1">ONLINE FILTER:</span>
+          <button type="button" onclick="setWebsiteFilter('all')" id="btn-filter-web-all" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950 transition-all shadow-[0_0_10px_rgba(16,185,129,0.3)]">🌐 ALL (<span id="stat-all-count">0</span>)</button>
+          <button type="button" onclick="setWebsiteFilter('has_website')" id="btn-filter-web-has" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-950 text-cyan-400 border border-cyan-500/50 hover:bg-cyan-500 hover:text-slate-950 transition-all">🌐 HAS WEBSITE (<span id="stat-web-count">0</span>)</button>
+          <button type="button" onclick="setWebsiteFilter('no_website')" id="btn-filter-web-no" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-950 text-amber-400 border border-amber-500/50 hover:bg-amber-500 hover:text-slate-950 transition-all">⚠️ NO WEBSITE (<span id="stat-noweb-count">0</span>)</button>
+        </div>
+      </div>
+
+      <!-- Dynamic Filter Tabs Bar -->
+      <div id="industry-tabs-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-mono-tech flex-shrink-0">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Scrollable Leads Container -->
+      <div id="leads-container" class="space-y-3 overflow-y-auto pr-1 flex-1 min-h-[220px]">
+        <div class="text-center py-12 text-slate-500 text-xs font-mono-tech animate-pulse">
+          No business leads loaded yet. Enter a category and zip code above and click LAUNCH.
+        </div>
+      </div>
+
+      <!-- Footer Info -->
+      <div class="pt-2 border-t border-emerald-500/20 flex flex-wrap justify-between items-center text-[10px] text-slate-500 font-mono-tech flex-shrink-0 gap-2">
+        <div class="flex items-center gap-2">
+          <span>Persistent SQLite Database (<span id="leads-count-stat" class="text-emerald-400 font-bold">0</span> records)</span>
+          <span>•</span>
+          <span class="text-slate-400">Zero external API fees required</span>
+        </div>
+        <div>
+          <span>Tip: You can also say <span class="text-emerald-300 font-mono">"Scrape Google Maps for coffee shops in 90210"</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STARK MASS OUTREACH & COLD EMAIL CAMPAIGN MODAL ==================== -->
+  <div id="email-campaign-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-5">
+    <div class="relative w-full max-w-6xl max-h-[92vh] bg-slate-950/95 border border-purple-500/50 rounded-2xl shadow-[0_0_50px_rgba(168,85,247,0.25)] flex flex-col overflow-hidden text-slate-100 font-sans p-4 sm:p-6 gap-3.5">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-purple-500/30 pb-3 flex-shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-400/50 flex items-center justify-center text-purple-300 text-lg shadow-[0_0_15px_rgba(168,85,247,0.3)]">
+            📧
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm sm:text-base font-hud font-bold tracking-wider text-purple-300">MASS COLD EMAIL & OUTREACH CAMPAIGN ENGINE</h2>
+              <span id="campaign-mode-badge" class="px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">🛡️ DRY-RUN / SIMULATION MODE</span>
+            </div>
+            <p class="text-[11px] text-slate-400 font-mono-tech">Dynamic Variable Templating • Scraped Lead Targeting • Rate Limiter Throttle (2.5s) • Safe Simulation Protocol</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleSmtpDrawer()" id="btn-smtp-toggle" class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-purple-500/40 text-purple-300 hover:bg-purple-500/20 text-xs font-mono-tech transition-all">
+            ⚙️ SMTP CONFIG
+          </button>
+          <button onclick="toggleEmailCampaignModal()" class="text-slate-400 hover:text-purple-300 font-mono-tech text-xs px-2.5 py-1 border border-slate-700 rounded hover:border-purple-400 transition-all">
+            ✕ CLOSE [ESC]
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible SMTP Config Drawer -->
+      <div id="smtp-settings-drawer" class="hidden flex-col gap-2 p-3 bg-purple-950/20 border border-purple-500/30 rounded-xl text-xs font-mono-tech flex-shrink-0">
+        <div class="flex items-center justify-between border-b border-purple-500/20 pb-1.5">
+          <span class="text-purple-300 font-hud font-bold">⚙️ OUTBOUND SMTP TRANSMISSION CREDENTIALS</span>
+          <span class="text-[10px] text-slate-400">Credentials saved to SQLite memory vault</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold">SMTP Host</label>
+            <input type="text" id="smtp-input-host" placeholder="smtp.gmail.com" class="w-full bg-slate-900 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold">SMTP Port</label>
+            <input type="number" id="smtp-input-port" placeholder="587" class="w-full bg-slate-900 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold">Username / Email</label>
+            <input type="email" id="smtp-input-user" placeholder="your_email@gmail.com" class="w-full bg-slate-900 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold">App Password</label>
+            <input type="password" id="smtp-input-password" placeholder="16-char app password" class="w-full bg-slate-900 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end pt-1">
+          <div>
+            <label class="text-[10px] text-slate-400 uppercase font-bold">Sender Display Name</label>
+            <input type="text" id="smtp-input-sender" placeholder="Tony Stark | Stark Enterprises" class="w-full bg-slate-900 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+              <input type="checkbox" id="smtp-input-dryrun" checked class="accent-purple-500 rounded">
+              <span class="font-bold text-amber-300">Dry-Run (Simulate)</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+              <input type="checkbox" id="smtp-input-tls" checked class="accent-purple-500 rounded">
+              <span>Use TLS (587)</span>
+            </label>
+          </div>
+          <div class="flex items-center justify-end gap-2">
+            <button onclick="testSmtpConnection()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 hover:border-purple-400 transition-all">PING TEST</button>
+            <button onclick="saveSmtpConfig()" class="px-3 py-1 rounded bg-purple-500 text-slate-950 font-bold hover:bg-purple-400 transition-all">SAVE SETTINGS</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Campaign Studio Workspace (2 Columns) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 flex-1 min-h-0 overflow-y-auto pr-1">
+        
+        <!-- LEFT COLUMN: Audience & Template Studio (col 7) -->
+        <div class="lg:col-span-7 flex flex-col gap-3">
+          
+          <!-- Audience Selection Panel -->
+          <div class="p-3 bg-slate-900/60 border border-purple-500/30 rounded-xl flex flex-col gap-2.5 flex-shrink-0">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-hud font-bold text-purple-300 tracking-wider">1. TARGET AUDIENCE SELECTOR</span>
+              <span class="text-[10px] text-slate-400 font-mono-tech">Filter from SQLite Leads</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono-tech">
+              <div>
+                <label class="text-[10px] text-slate-400">CATEGORY / INDUSTRY</label>
+                <input type="text" id="campaign-target-cat" oninput="debounceAudienceUpdate()" placeholder="e.g. hotels, cars" class="w-full bg-slate-950 border border-purple-500/30 rounded px-2.5 py-1.5 text-slate-200">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">ZIP CODE</label>
+                <input type="text" id="campaign-target-zip" oninput="debounceAudienceUpdate()" placeholder="60156" class="w-full bg-slate-950 border border-purple-500/30 rounded px-2.5 py-1.5 text-slate-200">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">SEGREGATION FILTER</label>
+                <select id="campaign-target-audience" onchange="updateCampaignAudiencePreview()" class="w-full bg-slate-950 border border-purple-500/30 rounded px-2.5 py-1.5 text-slate-200">
+                  <option value="all">All Matched Leads</option>
+                  <option value="has_website">🌐 Active Websites Only</option>
+                  <option value="no_website">⚠️ No Website (Prime Targets)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Live Audience Stats Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-purple-500/20 text-xs font-mono-tech">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
+                  ✅ <span id="camp-ready-count">0</span> Leads Ready with Verified Emails
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">
+                  ⚠️ <span id="camp-missing-count">0</span> Map-Only (No Email)
+                </span>
+              </div>
+              <button onclick="updateCampaignAudiencePreview()" class="text-[11px] text-purple-400 hover:text-purple-300">↻ Refresh Filter</button>
+            </div>
+          </div>
+
+          <!-- Template Studio & Variable Chips -->
+          <div class="p-3 bg-slate-900/60 border border-purple-500/30 rounded-xl flex flex-col gap-2 flex-1">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-hud font-bold text-purple-300 tracking-wider">2. OUTREACH TEMPLATE STUDIO</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-slate-400">PRE-BUILT:</span>
+                <button type="button" onclick="applyTemplatePreset('tree_work')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] hover:bg-emerald-600 hover:text-white transition-all">🌳 Tree Work</button>
+                <button type="button" onclick="applyTemplatePreset('house_work')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] hover:bg-emerald-600 hover:text-white transition-all">🏡 House Work</button>
+                <button type="button" onclick="applyTemplatePreset('yellowpages_direct')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] hover:bg-amber-600 hover:text-white transition-all">📒 Yellow Pages</button>
+                <button type="button" onclick="applyTemplatePreset('web_design')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] hover:bg-purple-600 hover:text-white transition-all">🌐 Web Pitch</button>
+                <button type="button" onclick="applyTemplatePreset('seo_growth')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] hover:bg-purple-600 hover:text-white transition-all">📈 SEO</button>
+                <button type="button" onclick="applyTemplatePreset('partnership')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] hover:bg-purple-600 hover:text-white transition-all">🤝 Partner</button>
+              </div>
+            </div>
+
+            <!-- Dynamic Variable Chips -->
+            <div class="flex flex-wrap items-center gap-1 p-1.5 bg-slate-950/60 border border-purple-500/20 rounded-lg text-[10px] font-mono-tech">
+              <span class="text-slate-400 font-bold mr-1">INSERT TAGS:</span>
+              <button type="button" onclick="insertVariableTag('{{business_name}}')" class="px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/40 hover:bg-purple-500 hover:text-slate-950 transition-all">+ {{business_name}}</button>
+              <button type="button" onclick="insertVariableTag('{{city}}')" class="px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/40 hover:bg-purple-500 hover:text-slate-950 transition-all">+ {{city}}</button>
+              <button type="button" onclick="insertVariableTag('{{category}}')" class="px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/40 hover:bg-purple-500 hover:text-slate-950 transition-all">+ {{category}}</button>
+              <button type="button" onclick="insertVariableTag('{{employee_count}}')" class="px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/40 hover:bg-purple-500 hover:text-slate-950 transition-all">+ {{employee_count}}</button>
+              <button type="button" onclick="insertVariableTag('{{website}}')" class="px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/40 hover:bg-purple-500 hover:text-slate-950 transition-all">+ {{website}}</button>
+              <button type="button" onclick="insertVariableTag('{{phone}}')" class="px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 border border-purple-500/40 hover:bg-purple-500 hover:text-slate-950 transition-all">+ {{phone}}</button>
+            </div>
+
+            <!-- Subject Input -->
+            <div>
+              <label class="text-[10px] text-slate-400 font-mono-tech uppercase font-bold">Email Subject Line</label>
+              <input type="text" id="campaign-subject" oninput="updateSingleLeadPreview()" placeholder="Subject with {{business_name}}..." class="w-full bg-slate-950 border border-purple-500/30 rounded px-2.5 py-1.5 text-xs text-slate-100 font-mono-tech">
+            </div>
+
+            <!-- Body Input -->
+            <div class="flex-1 flex flex-col">
+              <label class="text-[10px] text-slate-400 font-mono-tech uppercase font-bold">Email Body Content</label>
+              <textarea id="campaign-body" oninput="updateSingleLeadPreview()" rows="8" placeholder="Compose personalized cold email..." class="w-full flex-1 bg-slate-950 border border-purple-500/30 rounded p-2.5 text-xs text-slate-100 font-mono-tech leading-relaxed resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Live Rendered Preview & Dispatch Console (col 5) -->
+        <div class="lg:col-span-5 flex flex-col gap-3">
+          
+          <!-- Live Preview Card -->
+          <div class="p-3 bg-slate-900/60 border border-purple-500/30 rounded-xl flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-hud font-bold text-purple-300 tracking-wider">3. LIVE RENDERED PREVIEW</span>
+              <select id="campaign-preview-lead-select" onchange="renderSelectedLeadPreview()" class="bg-slate-950 border border-purple-500/30 text-[10px] rounded px-1.5 py-0.5 text-slate-300">
+                <option value="">Select Recipient Lead...</option>
+              </select>
+            </div>
+
+            <div class="p-2.5 bg-slate-950 border border-purple-500/20 rounded-lg text-xs font-mono-tech flex flex-col gap-1.5">
+              <div class="text-[11px] text-slate-400 border-b border-slate-800 pb-1">
+                <span class="text-slate-500">To:</span> <span id="preview-card-recipient" class="text-purple-300 font-bold">None Selected</span>
+              </div>
+              <div class="text-[11px] text-slate-300 font-bold border-b border-slate-800 pb-1">
+                <span class="text-slate-500 font-normal">Subj:</span> <span id="preview-card-subject">...</span>
+              </div>
+              <div id="preview-card-body" class="text-[11px] text-slate-300 leading-relaxed max-h-[160px] overflow-y-auto whitespace-pre-wrap pr-1">
+                No preview available. Select an audience and compose a template.
+              </div>
+            </div>
+          </div>
+
+          <!-- Dispatch Console & Cybernetic Progress -->
+          <div class="p-3 bg-slate-900/60 border border-purple-500/30 rounded-xl flex flex-col gap-2.5 flex-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-hud font-bold text-purple-300 tracking-wider">4. CAMPAIGN DISPATCH CONTROLLER</span>
+              <span class="text-[10px] text-purple-400 font-mono-tech">Anti-Spam Delay: <span id="camp-delay-stat">2.5s</span></span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono-tech">
+              <div>
+                <label class="text-[10px] text-slate-400">CAMPAIGN NAME</label>
+                <input type="text" id="campaign-name-input" placeholder="Outreach Campaign" class="w-full bg-slate-950 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">MAX DISPATCH LIMIT</label>
+                <input type="number" id="campaign-limit-input" value="25" min="1" max="100" class="w-full bg-slate-950 border border-purple-500/30 rounded px-2 py-1 text-slate-200">
+              </div>
+            </div>
+
+            <!-- Big Launch CTA -->
+            <button id="btn-launch-campaign" onclick="launchMassCampaign()" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-hud font-bold text-xs tracking-wider transition-all shadow-[0_0_20px_rgba(168,85,247,0.4)] flex items-center justify-center gap-2">
+              <span>🚀 LAUNCH OUTREACH CAMPAIGN</span>
+            </button>
+
+            <!-- Cybernetic Progress Bar -->
+            <div id="campaign-progress-wrapper" class="hidden flex-col gap-1 text-[10px] font-mono-tech">
+              <div class="flex justify-between items-center text-slate-300">
+                <span id="campaign-progress-status">Transmitting 0 of 0...</span>
+                <span id="campaign-progress-pct" class="text-purple-300 font-bold">0%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-purple-500/30">
+                <div id="campaign-progress-bar" class="h-full bg-gradient-to-r from-purple-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Live Audit Terminal -->
+            <div class="flex flex-col flex-1 min-h-[110px]">
+              <span class="text-[10px] text-slate-400 font-mono-tech font-bold uppercase mb-1">Transmission Audit Stream</span>
+              <div id="campaign-audit-terminal" class="flex-1 bg-slate-950 border border-purple-500/20 rounded-lg p-2 overflow-y-auto text-[10px] font-mono-tech space-y-1 max-h-[140px]">
+                <div class="text-slate-500">Awaiting campaign launch signal...</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Footer Info -->
+      <div class="pt-2 border-t border-purple-500/20 flex flex-wrap justify-between items-center text-[10px] text-slate-500 font-mono-tech flex-shrink-0 gap-2">
+        <div class="flex items-center gap-2">
+          <span>Stark Mass Email Engine</span>
+          <span>•</span>
+          <span class="text-slate-400">Zero duplicate recipients per blast</span>
+          <span>•</span>
+          <span class="text-purple-300">All transmissions logged to SQLite</span>
+        </div>
+        <div>
+          <span>Tip: You can also say <span class="text-purple-300 font-mono">"Send mass email to hotels in 60156"</span></span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== FRONTEND LOGIC & BACKEND LINK ==================== -->
+  <script>
+    const API_BASE = (window.location.origin && window.location.origin.startsWith('http')) ? window.location.origin : "http://127.0.0.1:8000";
+    let currentModel = 'speed'; // 'speed' (Llama 3.2), 'heavy' (Llama 70B), 'auto'
+    let audioEnabled = true;
+    let isListening = false;
+    let backendConnected = false;
+    let continuousMode = false;
+    let isJarvisSpeaking = false;
+    let globalRecognition = null;
+    let speechTimer = null;
+
+    // Web Audio Synthesizer
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+
+    function playBeep(freq = 880, duration = 0.08, type = 'sine', gainVal = 0.1) {
+      if (!audioEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playChord() {
+      playBeep(440, 0.12, 'sine', 0.1);
+      setTimeout(() => playBeep(659.25, 0.15, 'sine', 0.1), 60);
+      setTimeout(() => playBeep(880, 0.2, 'sine', 0.12), 120);
+    }
+
+    // Live Millisecond Clock
+    function updateClock() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const ms = String(now.getMilliseconds()).padStart(3, '0');
+      document.getElementById('utc-clock').textContent = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${ms}`;
+      requestAnimationFrame(updateClock);
+    }
+    updateClock();
+
+    // Fetch Live Hardware Telemetry from FastAPI
+    async function pollTelemetry() {
+      try {
+        const res = await fetch(`${API_BASE}/api/telemetry`, { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json();
+          backendConnected = true;
+          document.getElementById('backend-status-dot').className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+          document.getElementById('backend-status-text').textContent = "CORE LINK: LIVE (FASTAPI)";
+
+          // Update CPU
+          document.getElementById('cpu-stat').textContent = `${data.cpu_percent}%`;
+          document.getElementById('cpu-bar').style.width = `${Math.min(100, data.cpu_percent)}%`;
+
+          // Update RAM
+          document.getElementById('ram-stat').textContent = `${data.memory_used_gb} / ${data.memory_total_gb} GB`;
+          document.getElementById('ram-bar').style.width = `${data.memory_percent}%`;
+
+          // Update Disk & Battery
+          if (data.battery) {
+            document.getElementById('battery-stat').textContent = `${data.battery.percent}% ${data.battery.power_plugged ? '(PLUGGED)' : '(BATTERY)'}`;
+          }
+          document.getElementById('disk-stat').textContent = `${data.disk_free_gb} GB`;
+          document.getElementById('uptime-display').textContent = `UPTIME: ${data.uptime}`;
+
+          // Update Cores
+          if (data.cpu_cores && data.cpu_cores.length > 0) {
+            const coresGrid = document.getElementById('cores-grid');
+            coresGrid.innerHTML = data.cpu_cores.slice(0, 4).map((c, i) => `
+              <div class="p-1 rounded bg-slate-950 border border-cyan-500/20 text-cyan-400">C${i+1}: ${c}%</div>
+            `).join('');
+          }
+        }
+      } catch (e) {
+        backendConnected = false;
+        document.getElementById('backend-status-dot').className = "w-2 h-2 rounded-full bg-amber-400 animate-ping";
+        document.getElementById('backend-status-text').textContent = "CORE LINK: LOCAL HUD STANDALONE";
+      }
+    }
+    setInterval(pollTelemetry, 1500);
+    pollTelemetry();
+
+    // Load History from SQLite
+    async function loadHistory() {
+      try {
+        const res = await fetch(`${API_BASE}/api/history?limit=15`);
+        if (res.ok) {
+          const data = await res.json();
+          const messages = data.messages || [];
+          if (messages.length > 0) {
+            const stream = document.getElementById('chat-stream');
+            stream.innerHTML = '';
+            messages.forEach(m => {
+              appendChat(m.role === 'user' ? 'MR. STARK' : (m.model || 'J.A.R.V.I.S.'), m.content, m.role === 'user', false);
+            });
+            document.getElementById('msg-count').textContent = `${messages.length} ENTRIES`;
+            setTimeout(() => {
+              stream.scrollTop = stream.scrollHeight;
+              window.scrollTo(0, 0);
+            }, 60);
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // Fallback greeting if no messages yet
+      appendChat("J.A.R.V.I.S. // [MARK I: SPEED]", "Good evening, sir. Mark LXXXV diagnostics complete. Both Llama neural matrices are primed and standing by for your command.", false, false);
+      document.getElementById('msg-count').textContent = "1 ENTRY";
+      setTimeout(() => { window.scrollTo(0, 0); }, 60);
+    }
+    loadHistory();
+
+    // Oscilloscope Audio Waveform Canvas
+    const waveCanvas = document.getElementById('waveform-canvas');
+    const waveCtx = waveCanvas.getContext('2d');
+    let wavePhase = 0;
+
+    function resizeCanvas() {
+      waveCanvas.width = waveCanvas.clientWidth * window.devicePixelRatio;
+      waveCanvas.height = waveCanvas.clientHeight * window.devicePixelRatio;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function renderWaveform() {
+      waveCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+      const width = waveCanvas.width;
+      const height = waveCanvas.height;
+      const midY = height / 2;
+      wavePhase += isListening ? 0.15 : 0.04;
+
+      waveCtx.beginPath();
+      waveCtx.strokeStyle = isListening ? '#10b981' : (currentModel === 'heavy' ? '#ffb703' : '#00f0ff');
+      waveCtx.lineWidth = 2.5;
+      waveCtx.shadowBlur = 12;
+      waveCtx.shadowColor = waveCtx.strokeStyle;
+
+      const amplitude = isListening ? height * 0.38 : height * 0.22;
+      const frequency = isListening ? 0.04 : 0.02;
+
+      for (let x = 0; x < width; x++) {
+        const y = midY + Math.sin(x * frequency + wavePhase) * amplitude * Math.sin(x * 0.005 + wavePhase * 0.5);
+        if (x === 0) waveCtx.moveTo(x, y);
+        else waveCtx.lineTo(x, y);
+      }
+      waveCtx.stroke();
+
+      requestAnimationFrame(renderWaveform);
+    }
+    renderWaveform();
+
+    // Ambient Particle Starfield
+    const ambCanvas = document.getElementById('ambient-canvas');
+    const ambCtx = ambCanvas.getContext('2d');
+    let particles = [];
+
+    function initParticles() {
+      ambCanvas.width = window.innerWidth;
+      ambCanvas.height = window.innerHeight;
+      particles = [];
+      for (let i = 0; i < 40; i++) {
+        particles.push({
+          x: Math.random() * ambCanvas.width,
+          y: Math.random() * ambCanvas.height,
+          radius: Math.random() * 1.8 + 0.5,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3,
+          alpha: Math.random() * 0.6 + 0.2,
+          color: Math.random() > 0.3 ? '#00f0ff' : '#ffb703'
+        });
+      }
+    }
+    window.addEventListener('resize', initParticles);
+    initParticles();
+
+    function renderParticles() {
+      ambCtx.clearRect(0, 0, ambCanvas.width, ambCanvas.height);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = ambCanvas.width;
+        if (p.x > ambCanvas.width) p.x = 0;
+        if (p.y < 0) p.y = ambCanvas.height;
+        if (p.y > ambCanvas.height) p.y = 0;
+
+        ambCtx.beginPath();
+        ambCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ambCtx.fillStyle = p.color;
+        ambCtx.globalAlpha = p.alpha;
+        ambCtx.fill();
+      });
+      requestAnimationFrame(renderParticles);
+    }
+    renderParticles();
+
+    // Model Switcher
+    function switchModel(mode) {
+      currentModel = mode;
+      playChord();
+
+      const btnSpeed = document.getElementById('btn-model-speed');
+      const btnHeavy = document.getElementById('btn-model-heavy');
+      const btnAuto = document.getElementById('btn-model-auto');
+      const badge = document.getElementById('model-badge');
+
+      [btnSpeed, btnHeavy, btnAuto].forEach(b => {
+        b.className = "px-3 py-1 text-xs font-hud rounded font-bold text-slate-400 hover:text-cyan-300 transition-all";
+      });
+
+      if (mode === 'speed') {
+        btnSpeed.className = "px-3 py-1 text-xs font-hud rounded font-bold transition-all bg-cyan-500 text-slate-950 glow-cyan";
+        badge.textContent = "MODE: EFFICIENT (LLAMA 3.2)";
+        badge.className = "px-3 py-0.5 rounded-full text-xs font-hud font-bold border border-cyan-500/50 bg-cyan-500/10 text-cyan-300";
+        appendChat("J.A.R.V.I.S.", "Switched to Mark I Speed matrix (Llama 3.2). Sub-500ms latency mode active, sir.");
+        speak("Switched to Mark One speed tier, sir.");
+      } else if (mode === 'heavy') {
+        btnHeavy.className = "px-3 py-1 text-xs font-hud rounded font-bold transition-all bg-amber-400 text-slate-950 glow-gold";
+        badge.textContent = "MODE: HEAVY REASONING (LLAMA 70B)";
+        badge.className = "px-3 py-0.5 rounded-full text-xs font-hud font-bold border border-amber-500/50 bg-amber-500/10 text-amber-300";
+        appendChat("J.A.R.V.I.S.", "Switched to Mark II Heavy Reasoner (Llama 70B). Deep analytical parameters engaged.");
+        speak("Heavy reasoning tier engaged, sir.");
+      } else {
+        btnAuto.className = "px-3 py-1 text-xs font-hud rounded font-bold transition-all bg-purple-500 text-slate-950";
+        badge.textContent = "MODE: AUTO INTENT ROUTER";
+        badge.className = "px-3 py-0.5 rounded-full text-xs font-hud font-bold border border-purple-500/50 bg-purple-500/10 text-purple-300";
+        appendChat("J.A.R.V.I.S.", "Adaptive routing online. Intent complexity will automatically govern model dispatch.");
+        speak("Adaptive neural routing online, sir.");
+      }
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      playBeep(audioEnabled ? 880 : 330, 0.1);
+    }
+
+    function pulseReactorClick() {
+      playChord();
+      const core = document.getElementById('reactor-core');
+      core.style.transform = 'scale(1.25)';
+      setTimeout(() => core.style.transform = 'scale(1)', 300);
+      speak("Core integrity verified, sir.");
+    }
+
+    // Speech Synthesis with Native macOS Backend & Safari/Chrome Web Speech
+    function speak(text) {
+      if (!audioEnabled || !text) return;
+      const cleanText = text.replace(/[*#_`>•▸📋🔍\-–—]/g, '').trim();
+      if (!cleanText) return;
+
+      isJarvisSpeaking = true;
+      const wordsCount = cleanText.split(' ').length;
+      const estimatedDurationMs = Math.max(1600, (wordsCount / 180) * 60 * 1000 + 700);
+
+      if (speechTimer) clearTimeout(speechTimer);
+      speechTimer = setTimeout(() => {
+        isJarvisSpeaking = false;
+        if (continuousMode) {
+          const textEl = document.getElementById('voice-status-text');
+          if (textEl) {
+            textEl.textContent = "LIVE DUPLEX // LISTENING TO SIR...";
+            textEl.className = "text-emerald-400 font-bold";
+          }
+          try {
+            if (globalRecognition) globalRecognition.start();
+          } catch (e) {}
+        }
+      }, estimatedDurationMs);
+
+      // 1. Primary: Browser Web Speech API (plays through user's active audio/headphones)
+      let spokenLocally = false;
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.resume();
+          const utterance = new SpeechSynthesisUtterance(cleanText);
+          window.currentUtterance = utterance; // Prevent Safari GC bug
+          const voices = window.speechSynthesis.getVoices();
+          const preferredVoice = voices.find(v => 
+            (v.lang === 'en-GB' && (v.name.includes('Daniel') || v.name.includes('Oliver') || v.name.includes('George') || v.name.includes('Arthur'))) ||
+            v.name.includes('Daniel') ||
+            v.lang === 'en-GB' ||
+            v.lang === 'en_GB'
+          ) || voices.find(v => v.lang.startsWith('en'));
+          if (preferredVoice) utterance.voice = preferredVoice;
+          utterance.pitch = 0.95;
+          utterance.rate = 1.05;
+          utterance.onend = () => { 
+            window.currentUtterance = null; 
+            isJarvisSpeaking = false;
+          };
+          utterance.onerror = () => { 
+            window.currentUtterance = null; 
+            isJarvisSpeaking = false;
+          };
+          window.speechSynthesis.speak(utterance);
+          spokenLocally = true;
+        } catch (e) {
+          console.warn("SpeechSynthesis error:", e);
+        }
+      }
+
+      // 2. Secondary fallback: backend macOS 'say' command
+      if (!spokenLocally) {
+        fetch(`${API_BASE}/api/speak`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: cleanText })
+        }).catch(err => console.warn("Backend speak error:", err));
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    // Instant Barge-In / Interruption Engine
+    function interruptSpeech() {
+      if (!isJarvisSpeaking) return;
+      isJarvisSpeaking = false;
+      if (speechTimer) clearTimeout(speechTimer);
+
+      playBeep(440, 0.05);
+
+      // 1. Cancel browser speech if active
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      // 2. Halt native macOS say process immediately via backend
+      fetch(`${API_BASE}/api/stop-speech`, { method: "POST" }).catch(() => {});
+
+      const text = document.getElementById('voice-status-text');
+      if (text) {
+        text.textContent = "INTERRUPTED // LISTENING TO SIR...";
+        text.className = "text-amber-400 font-bold animate-pulse";
+      }
+    }
+
+    // Continuous Duplex Dialogue Mode
+    function toggleContinuousMode() {
+      continuousMode = !continuousMode;
+      playBeep(continuousMode ? 880 : 330, 0.1);
+      const dot = document.getElementById('continuous-dot');
+      const label = document.getElementById('continuous-btn-label');
+      const btn = document.getElementById('btn-continuous-talk');
+
+      if (continuousMode) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+        label.textContent = "CONTINUOUS DIALOG: ON";
+        btn.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-400 bg-emerald-500/30 text-emerald-200 font-hud text-xs tracking-wider glow-emerald";
+        appendChat("J.A.R.V.I.S.", "Continuous duplex dialogue online, sir. Speak naturally; I will keep listening after every response and wait if you interrupt.");
+        speak("Continuous conversation online, sir. I am listening.");
+        startContinuousListening();
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-slate-500";
+        label.textContent = "CONTINUOUS DIALOG: OFF";
+        btn.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/40 text-emerald-300 font-hud text-xs tracking-wider hover:bg-emerald-500 hover:text-slate-950 transition-all";
+        stopContinuousListening();
+        appendChat("J.A.R.V.I.S.", "Continuous dialogue paused, sir.");
+        speak("Continuous conversation paused, sir.");
+      }
+    }
+
+    function startContinuousListening() {
+      if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+        appendChat("J.A.R.V.I.S.", "Speech recognition is not natively supported in this browser. Please use Chrome or Safari with microphone enabled.");
+        continuousMode = false;
+        return;
+      }
+
+      try {
+        if (globalRecognition) {
+          globalRecognition.abort();
+        }
+      } catch (e) {}
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      globalRecognition = new SpeechRecognition();
+      globalRecognition.continuous = true;
+      globalRecognition.interimResults = true;
+      globalRecognition.lang = 'en-US';
+
+      const dot = document.getElementById('voice-status-dot');
+      const text = document.getElementById('voice-status-text');
+
+      globalRecognition.onspeechstart = () => {
+        // Barge-in: if user starts speaking while Jarvis is speaking, cut Jarvis off!
+        if (isJarvisSpeaking) {
+          interruptSpeech();
+        }
+      };
+
+      globalRecognition.onresult = (event) => {
+        if (isJarvisSpeaking) {
+          interruptSpeech();
+        }
+
+        let interim = '';
+        let finalTrans = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTrans += event.results[i][0].transcript;
+          } else {
+            interim += event.results[i][0].transcript;
+          }
+        }
+
+        if (interim) {
+          text.textContent = `HEARING: "${interim}"...`;
+          text.className = "text-cyan-300 font-mono-tech";
+        }
+
+        if (finalTrans) {
+          const trimmed = finalTrans.trim();
+          if (!trimmed) return;
+
+          // Check for voice exit command
+          const lower = trimmed.toLowerCase();
+          if (lower.includes("stop listening") || lower.includes("pause conversation") || lower.includes("goodbye jarvis") || lower.includes("pause jarvis") || lower.includes("exit voice")) {
+            toggleContinuousMode();
+            return;
+          }
+
+          // Transmit command to Jarvis
+          handleCommandString(trimmed);
+        }
+      };
+
+      globalRecognition.onerror = (e) => {
+        console.warn("Continuous recognition error:", e);
+        if (continuousMode && e.error !== 'not-allowed') {
+          setTimeout(() => {
+            if (continuousMode && !isJarvisSpeaking) startContinuousListening();
+          }, 600);
+        }
+      };
+
+      globalRecognition.onend = () => {
+        if (continuousMode) {
+          // Re-arm immediately if continuous mode is still enabled and Jarvis is not actively speaking
+          setTimeout(() => {
+            if (continuousMode && !isJarvisSpeaking) {
+              try { globalRecognition.start(); } catch (e) {}
+            }
+          }, 300);
+        }
+      };
+
+      try {
+        globalRecognition.start();
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+        text.textContent = "LIVE DUPLEX // CONTINUOUS DIALOG ACTIVE";
+        text.className = "text-emerald-400 font-bold";
+      } catch (e) {
+        console.warn("Could not start continuous recognition:", e);
+      }
+    }
+
+    function stopContinuousListening() {
+      if (globalRecognition) {
+        try {
+          globalRecognition.stop();
+        } catch (e) {}
+      }
+      const dot = document.getElementById('voice-status-dot');
+      const text = document.getElementById('voice-status-text');
+      dot.className = "w-2 h-2 rounded-full bg-cyan-400 animate-pulse";
+      text.textContent = "SYNAPSE AUDIO MONITOR // LIVE SPECTRUM";
+      text.className = "";
+    }
+
+    // Conversational Guide Modal
+    function toggleGuideModal() {
+      const modal = document.getElementById('guide-modal');
+      if (!modal) return;
+      if (modal.classList.contains('hidden')) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        playBeep(650, 0.06);
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        playBeep(420, 0.05);
+      }
+    }
+
+    function sendFromGuide(promptText) {
+      toggleGuideModal();
+      playChord();
+      handleCommandString(promptText);
+    }
+
+    // ==================== STARK NEURAL MEMORY VAULT ====================
+    let cachedMemories = [];
+
+    function toggleMemoryModal() {
+      const modal = document.getElementById('memory-modal');
+      if (!modal) return;
+      if (modal.classList.contains('hidden')) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        playBeep(680, 0.07);
+        fetchMemories();
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        playBeep(420, 0.05);
+      }
+    }
+
+    async function fetchMemories() {
+      try {
+        const res = await fetch(`${API_BASE}/api/memories`);
+        if (res.ok) {
+          const data = await res.json();
+          cachedMemories = data.memories || [];
+          updateMemoryBadge(cachedMemories.length);
+          renderMemories(cachedMemories);
+        }
+      } catch (err) {
+        console.error("Error fetching memories:", err);
+      }
+    }
+
+    function updateMemoryBadge(count) {
+      const badge = document.getElementById('memory-count-badge');
+      if (badge) {
+        badge.textContent = count;
+      }
+    }
+
+    function renderMemories(memoriesToDisplay) {
+      const container = document.getElementById('memory-list-container');
+      if (!container) return;
+
+      if (!memoriesToDisplay || memoriesToDisplay.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 text-slate-500 text-xs font-mono-tech">
+            No memories match the filter criteria.
+          </div>
+        `;
+        return;
+      }
+
+      const grouped = {};
+      memoriesToDisplay.forEach(m => {
+        const cat = (m.category || 'general').toUpperCase();
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(m);
+      });
+
+      let html = '';
+      for (const [cat, items] of Object.entries(grouped)) {
+        let catColor = 'border-cyan-500/40 text-cyan-300';
+        if (cat === 'FAMILY') catColor = 'border-emerald-500/40 text-emerald-300';
+        else if (cat === 'PREFERENCES') catColor = 'border-amber-500/40 text-amber-300';
+        else if (cat === 'PROFILE') catColor = 'border-purple-500/40 text-purple-300';
+
+        html += `
+          <div class="space-y-1 pt-1.5">
+            <div class="text-[10px] font-hud font-bold tracking-wider ${catColor.split(' ')[1]} flex items-center justify-between border-b border-slate-800 pb-1">
+              <span>📂 ${cat} (${items.length})</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+        `;
+
+        items.forEach(item => {
+          const k = item.key.replace(/_/g, ' ');
+          html += `
+            <div class="p-2 rounded-lg bg-slate-900/80 border ${catColor.split(' ')[0]} flex items-start justify-between gap-2 hover:bg-slate-900 transition-all">
+              <div class="min-w-0 flex-1">
+                <div class="text-[10px] font-mono-tech text-slate-400 uppercase tracking-wider">${k}</div>
+                <div class="text-xs font-hud font-semibold text-slate-100 truncate" title="${item.value}">${item.value}</div>
+              </div>
+              <button onclick="deleteMemoryRecord('${item.key}')" class="text-slate-500 hover:text-red-400 p-1 text-xs font-mono-tech transition-colors" title="Purge Record">
+                ✕
+              </button>
+            </div>
+          `;
+        });
+
+        html += `
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function filterMemories(searchTerm) {
+      const q = searchTerm.toLowerCase().trim();
+      if (!q) {
+        renderMemories(cachedMemories);
+        return;
+      }
+      const filtered = cachedMemories.filter(m => 
+        m.key.toLowerCase().includes(q) || 
+        m.value.toLowerCase().includes(q) || 
+        (m.category && m.category.toLowerCase().includes(q))
+      );
+      renderMemories(filtered);
+    }
+
+    async function handleManualMemorySubmit(e) {
+      e.preventDefault();
+      const keyInput = document.getElementById('mem-input-key');
+      const valInput = document.getElementById('mem-input-val');
+      const catInput = document.getElementById('mem-input-cat');
+
+      const key = keyInput.value.trim();
+      const val = valInput.value.trim();
+      const cat = catInput.value;
+
+      if (!key || !val) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/memories`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, value: val, category: cat })
+        });
+        if (res.ok) {
+          playBeep(880, 0.08);
+          keyInput.value = '';
+          valInput.value = '';
+          await fetchMemories();
+        }
+      } catch (err) {
+        console.error("Error saving memory:", err);
+      }
+    }
+
+    async function deleteMemoryRecord(key) {
+      if (!confirm(`Purge memory record '${key}' from SQLite vault, sir?`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/memories/${encodeURIComponent(key)}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          playBeep(350, 0.08);
+          await fetchMemories();
+        }
+      } catch (err) {
+        console.error("Error deleting memory:", err);
+      }
+    }
+
+    function refreshMemories() {
+      playBeep(600, 0.05);
+      fetchMemories();
+    }
+
+    // ==================== STARK GEO-INTELLIGENCE // BUSINESS SCRAPER ====================
+    let cachedLeads = [];
+    let activeIndustryFilter = 'ALL';
+
+    function toggleScraperModal() {
+      const modal = document.getElementById('scraper-modal');
+      if (!modal) return;
+      if (modal.classList.contains('hidden')) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        playBeep(720, 0.08);
+        fetchLeads();
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        playBeep(420, 0.05);
+      }
+    }
+
+    function setIndustryPreset(preset) {
+      playBeep(700, 0.05);
+      const catInput = document.getElementById('scraper-input-category');
+      const zipInput = document.getElementById('scraper-input-zip');
+      if (catInput) {
+        catInput.value = preset;
+        catInput.focus();
+      }
+      if (zipInput && !zipInput.value) {
+        zipInput.focus();
+      }
+    }
+
+    async function fetchLeads() {
+      try {
+        const res = await fetch(`${API_BASE}/api/leads?limit=100`);
+        if (res.ok) {
+          const data = await res.json();
+          cachedLeads = data.leads || [];
+          updateLeadsBadge(cachedLeads.length);
+          renderIndustryTabs(cachedLeads);
+          renderLeads(cachedLeads);
+        }
+      } catch (err) {
+        console.error("Error fetching leads:", err);
+      }
+    }
+
+    function updateLeadsBadge(count) {
+      const badge = document.getElementById('leads-count-badge');
+      if (badge) badge.textContent = count;
+      const stat = document.getElementById('leads-count-stat');
+      if (stat) stat.textContent = count;
+
+      const allCount = cachedLeads.length;
+      const webCount = cachedLeads.filter(l => Boolean(l.has_website || (l.website && l.website.startsWith('http')))).length;
+      const noWebCount = allCount - webCount;
+
+      const statAll = document.getElementById('stat-all-count');
+      if (statAll) statAll.textContent = allCount;
+      const statWeb = document.getElementById('stat-web-count');
+      if (statWeb) statWeb.textContent = webCount;
+      const statNoWeb = document.getElementById('stat-noweb-count');
+      if (statNoWeb) statNoWeb.textContent = noWebCount;
+    }
+
+    let activeGroupingDimension = 'industry'; // 'industry', 'employees', 'website'
+    let activeWebsiteFilter = 'all'; // 'all', 'has_website', 'no_website'
+
+    function setGroupingDimension(dim) {
+      playBeep(720, 0.05);
+      activeGroupingDimension = dim;
+      activeIndustryFilter = 'ALL';
+
+      const btnInd = document.getElementById('btn-group-industry');
+      const btnEmp = document.getElementById('btn-group-employees');
+      const btnWeb = document.getElementById('btn-group-website');
+
+      [btnInd, btnEmp, btnWeb].forEach(b => {
+        if (b) {
+          b.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-emerald-300";
+        }
+      });
+
+      if (dim === 'industry' && btnInd) {
+        btnInd.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]";
+      } else if (dim === 'employees' && btnEmp) {
+        btnEmp.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-purple-500 text-slate-950 shadow-[0_0_10px_rgba(168,85,247,0.3)]";
+      } else if (dim === 'website' && btnWeb) {
+        btnWeb.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.3)]";
+      }
+
+      renderIndustryTabs(cachedLeads);
+      renderLeads(cachedLeads);
+    }
+
+    function setWebsiteFilter(mode) {
+      playBeep(700, 0.04);
+      activeWebsiteFilter = mode;
+
+      const btnAll = document.getElementById('btn-filter-web-all');
+      const btnHas = document.getElementById('btn-filter-web-has');
+      const btnNo = document.getElementById('btn-filter-web-no');
+
+      [btnAll, btnHas, btnNo].forEach(b => {
+        if (b) b.className = "px-2.5 py-0.5 rounded-full text-[10px] bg-slate-950 text-slate-400 border border-slate-700 hover:border-emerald-400 hover:text-emerald-300 transition-all";
+      });
+
+      if (mode === 'all' && btnAll) {
+        btnAll.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all";
+      } else if (mode === 'has_website' && btnHas) {
+        btnHas.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500 text-slate-950 shadow-[0_0_8px_rgba(6,182,212,0.4)] transition-all";
+      } else if (mode === 'no_website' && btnNo) {
+        btnNo.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 shadow-[0_0_8px_rgba(251,191,36,0.4)] transition-all animate-pulse";
+      }
+
+      renderLeads(cachedLeads);
+    }
+
+    function setIndustryFilter(filterKey) {
+      playBeep(750, 0.04);
+      activeIndustryFilter = filterKey;
+      renderIndustryTabs(cachedLeads);
+      renderLeads(cachedLeads);
+    }
+
+    function renderIndustryTabs(leads) {
+      const tabsBar = document.getElementById('industry-tabs-bar');
+      if (!tabsBar) return;
+      if (!leads || leads.length === 0) {
+        tabsBar.innerHTML = '';
+        return;
+      }
+
+      // Group counts dynamically based on activeGroupingDimension
+      const counts = {};
+      leads.forEach(l => {
+        let key = 'General';
+        if (activeGroupingDimension === 'industry') {
+          key = (l.industry || l.category || 'General').trim();
+        } else if (activeGroupingDimension === 'employees') {
+          key = (l.employee_range || 'Undisclosed').trim();
+        } else if (activeGroupingDimension === 'website') {
+          const hasWeb = Boolean(l.has_website || (l.website && l.website.startsWith('http')));
+          key = hasWeb ? 'Has Website (Online)' : 'No Website (Prospect)';
+        }
+        counts[key] = (counts[key] || 0) + 1;
+      });
+
+      const total = leads.length;
+      let tabsHtml = `
+        <button type="button" onclick="setIndustryFilter('ALL')" class="px-2.5 py-1 rounded-full text-xs font-mono-tech transition-all flex items-center gap-1.5 ${activeIndustryFilter === 'ALL' ? 'bg-emerald-500 text-slate-950 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]' : 'bg-slate-900 text-slate-400 border border-slate-700 hover:border-emerald-500/50 hover:text-emerald-300'}">
+          <span>🌐 ALL</span>
+          <span class="px-1.5 py-0.2 rounded-full ${activeIndustryFilter === 'ALL' ? 'bg-slate-950/30 text-slate-950' : 'bg-slate-800 text-slate-300'} text-[10px] font-bold">${total}</span>
+        </button>
+      `;
+
+      Object.entries(counts).forEach(([key, count]) => {
+        const isSelected = activeIndustryFilter.toLowerCase() === key.toLowerCase();
+        const safeKey = key.replace(/'/g, "\\'");
+        tabsHtml += `
+          <button type="button" onclick="setIndustryFilter('${safeKey}')" class="px-2.5 py-1 rounded-full text-xs font-mono-tech transition-all flex items-center gap-1.5 ${isSelected ? 'bg-emerald-500 text-slate-950 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]' : 'bg-slate-900 text-slate-400 border border-slate-700 hover:border-emerald-500/50 hover:text-emerald-300'}">
+            <span>${key}</span>
+            <span class="px-1.5 py-0.2 rounded-full ${isSelected ? 'bg-slate-950/30 text-slate-950' : 'bg-slate-800 text-slate-300'} text-[10px] font-bold">${count}</span>
+          </button>
+        `;
+      });
+
+      tabsBar.innerHTML = tabsHtml;
+    }
+
+    function renderLeadCard(l) {
+      const name = l.name || 'Unknown Business';
+      const cat = (l.category || 'General').toUpperCase();
+      const address = l.address || `${l.zip_code || 'Local Sector'}`;
+      const phone = l.phone || 'N/A';
+      const website = l.website || '';
+      const hasWebsite = Boolean(l.has_website || (website && website.startsWith('http')));
+      const employeeCount = l.employee_count || (hasWebsite ? '3-8 Employees (Small Business)' : '1-4 Staff (Micro / Map-Only)');
+      const mapsUrl = l.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ' ' + (l.zip_code || ''))}`;
+      const emails = l.emails || [];
+      const socials = l.socials || {};
+      const desc = l.description || '';
+
+      // Email badges HTML
+      let emailsHtml = '';
+      if (emails.length > 0) {
+        emailsHtml = emails.map(em => `
+          <a href="mailto:${em}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-slate-950 text-xs font-mono-tech font-bold transition-all shadow-[0_0_10px_rgba(16,185,129,0.3)]" title="Click to Send Direct Email">
+            <span>✉️</span> ${em}
+          </a>
+        `).join('');
+      } else {
+        emailsHtml = hasWebsite 
+          ? '<span class="px-2.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[11px] font-mono-tech">✉️ Email: Not listed online (Inquire via site/phone)</span>'
+          : '<span class="px-2.5 py-0.5 rounded bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[11px] font-mono-tech font-bold">⚠️ No Website / Direct phone outreach needed</span>';
+      }
+
+      // Socials badges HTML
+      let socialsHtml = '';
+      const socialKeys = Object.keys(socials);
+      if (socialKeys.length > 0) {
+        socialsHtml = socialKeys.map(k => `
+          <a href="${socials[k]}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-400 hover:text-emerald-300 text-[10px] font-mono-tech transition-all">
+            ${k.toUpperCase()} ↗
+          </a>
+        `).join('');
+      }
+
+      // Website Presence Badge
+      const webBadgeHtml = hasWebsite 
+        ? `<span class="px-2.5 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-400/70 text-[11px] font-mono-tech font-bold flex items-center gap-1">🌐 WEBSITE ACTIVE</span>`
+        : `<span class="px-2.5 py-0.5 rounded bg-amber-950/90 text-amber-200 border border-amber-400/80 text-[11px] font-mono-tech font-bold flex items-center gap-1 animate-pulse">⚠️ NO WEBSITE (OUTREACH PROSPECT)</span>`;
+
+      // Employee Headcount Badge
+      const empBadgeHtml = `<span class="px-2.5 py-0.5 rounded bg-purple-950/90 text-purple-200 border border-purple-400/70 text-[11px] font-mono-tech font-bold flex items-center gap-1 shadow-[0_0_8px_rgba(168,85,247,0.25)]">👥 ${employeeCount}</span>`;
+
+      return `
+        <div class="p-3.5 rounded-xl bg-slate-900/70 border ${hasWebsite ? 'border-emerald-500/30 hover:border-emerald-400/80' : 'border-amber-500/40 hover:border-amber-400/90 bg-amber-950/10'} flex flex-col gap-2.5 transition-all shadow-sm hover:shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+          <!-- Header Row -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <h3 class="font-hud font-bold text-sm text-slate-100 tracking-wide">${name}</h3>
+                <span class="px-2 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono-tech">${cat}</span>
+                <span class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 text-[10px] font-mono-tech">ZIP: ${l.zip_code || '---'}</span>
+                ${webBadgeHtml}
+                ${empBadgeHtml}
+              </div>
+              <div class="text-xs font-mono-tech text-slate-400 flex items-center gap-1.5">
+                <span>📍 ${address}</span>
+              </div>
+            </div>
+
+            <!-- Top Action Buttons -->
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 font-hud text-[11px] font-bold transition-all" title="View Direct Pin on Google Maps">
+                <span>🗺️ MAPS PIN</span>
+              </a>
+              <button onclick="deleteLead(${l.id})" class="text-slate-500 hover:text-red-400 p-1 text-xs font-mono-tech transition-colors" title="Purge Record">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- Contact & Web Links & Employee Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono-tech pt-1.5 border-t border-slate-800">
+            <div class="flex items-center gap-2 text-slate-300">
+              <span class="text-slate-500">PHONE:</span>
+              ${phone !== 'N/A' && phone !== 'Available via Maps' ? `<a href="tel:${phone}" class="text-emerald-400 font-bold hover:underline">📞 ${phone}</a>` : `<span class="text-slate-400">${phone}</span>`}
+            </div>
+            <div class="flex items-center gap-2 truncate">
+              <span class="text-slate-500">WEBSITE:</span>
+              ${website ? `<a href="${website}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline truncate" title="${website}">🌐 ${website.replace(/^https?:\/\/(www\.)?/, '')} ↗</a>` : '<span class="text-amber-400 font-bold">⚠️ None (Needs Web Development)</span>'}
+            </div>
+            <div class="flex items-center gap-2 truncate">
+              <span class="text-slate-500">EMPLOYEES:</span>
+              <span class="text-purple-300 font-bold truncate">${employeeCount}</span>
+            </div>
+          </div>
+
+          <!-- Deep Intelligence: Emails & Socials -->
+          <div class="pt-1.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-mono-tech text-slate-500 uppercase tracking-wider mr-1">EMAILS:</span>
+              ${emailsHtml}
+            </div>
+
+            ${socialKeys.length > 0 ? `
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-mono-tech text-slate-500 uppercase tracking-wider mr-1">SOCIAL:</span>
+                ${socialsHtml}
+              </div>
+            ` : ''}
+          </div>
+
+          ${desc ? `
+            <div class="text-[11px] text-slate-400 italic bg-slate-950/40 p-2 rounded border border-slate-800/60 line-clamp-2">
+              "${desc}"
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderLeads(leadsToDisplay) {
+      const container = document.getElementById('leads-container');
+      if (!container) return;
+
+      if (!leadsToDisplay || leadsToDisplay.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-500 text-xs font-mono-tech">
+            No business leads match your search criteria. Enter parameters above and hit LAUNCH.
+          </div>
+        `;
+        return;
+      }
+
+      // 1. Filter by Website Status Filter (all, has_website, no_website)
+      let filtered = leadsToDisplay;
+      if (activeWebsiteFilter === 'has_website') {
+        filtered = filtered.filter(l => Boolean(l.has_website || (l.website && l.website.startsWith('http'))));
+      } else if (activeWebsiteFilter === 'no_website') {
+        filtered = filtered.filter(l => !Boolean(l.has_website || (l.website && l.website.startsWith('http'))));
+      }
+
+      // 2. Filter by Active Tab
+      if (activeIndustryFilter !== 'ALL') {
+        filtered = filtered.filter(l => {
+          if (activeGroupingDimension === 'industry') {
+            return (l.industry || l.category || 'General').toLowerCase() === activeIndustryFilter.toLowerCase();
+          } else if (activeGroupingDimension === 'employees') {
+            return (l.employee_range || '1-10').toLowerCase() === activeIndustryFilter.toLowerCase();
+          } else if (activeGroupingDimension === 'website') {
+            const hasWeb = Boolean(l.has_website || (l.website && l.website.startsWith('http')));
+            return activeIndustryFilter.toLowerCase().includes('has website') ? hasWeb : !hasWeb;
+          }
+          return true;
+        });
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-500 text-xs font-mono-tech">
+            No business leads match your selected filters (Group: <strong>${activeGroupingDimension}</strong>, Tab: <strong>${activeIndustryFilter}</strong>, Online: <strong>${activeWebsiteFilter}</strong>).
+          </div>
+        `;
+        return;
+      }
+
+      // 3. Group by activeGroupingDimension
+      const groups = {};
+      filtered.forEach(l => {
+        let groupTitle = 'General';
+        let groupIcon = '📂';
+        if (activeGroupingDimension === 'industry') {
+          groupTitle = (l.industry || l.category || 'General');
+          groupIcon = l.industry_icon || '📍';
+        } else if (activeGroupingDimension === 'employees') {
+          groupTitle = `${l.employee_range || '1-10'} Employees`;
+          groupIcon = '👥';
+        } else if (activeGroupingDimension === 'website') {
+          const hasWeb = Boolean(l.has_website || (l.website && l.website.startsWith('http')));
+          groupTitle = hasWeb ? 'Verified Active Websites' : 'No Website Detected (High-Value Outreach)';
+          groupIcon = hasWeb ? '🌐' : '⚠️';
+        }
+
+        if (!groups[groupTitle]) {
+          groups[groupTitle] = { icon: groupIcon, leads: [] };
+        }
+        groups[groupTitle].leads.push(l);
+      });
+
+      const groupKeys = Object.keys(groups);
+      let html = '';
+
+      groupKeys.forEach(grpTitle => {
+        const grp = groups[grpTitle];
+        const items = grp.leads;
+        const webItems = items.filter(i => Boolean(i.has_website || (i.website && i.website.startsWith('http'))));
+        const noWebItems = items.filter(i => !Boolean(i.has_website || (i.website && i.website.startsWith('http'))));
+
+        let subBlocksHtml = '';
+        if (activeGroupingDimension !== 'website' && activeWebsiteFilter === 'all' && webItems.length > 0 && noWebItems.length > 0) {
+          subBlocksHtml = `
+            <div class="mb-4">
+              <div class="flex items-center gap-2 mb-2 pb-1 border-b border-cyan-500/40">
+                <span class="text-xs font-hud font-bold text-cyan-300">🌐 VERIFIED ACTIVE WEBSITES (${webItems.length} LEADS)</span>
+              </div>
+              <div class="space-y-3">
+                ${webItems.map(renderLeadCard).join('')}
+              </div>
+            </div>
+            <div class="mt-5 pt-3 border-t-2 border-dashed border-amber-500/40">
+              <div class="flex items-center gap-2 mb-2 pb-1 border-b border-amber-500/40">
+                <span class="text-xs font-hud font-bold text-amber-300">⚠️ MAP-ONLY LISTINGS — NO WEBSITE (${noWebItems.length} OUTREACH PROSPECTS)</span>
+              </div>
+              <div class="space-y-3">
+                ${noWebItems.map(renderLeadCard).join('')}
+              </div>
+            </div>
+          `;
+        } else {
+          subBlocksHtml = `<div class="space-y-3">${items.map(renderLeadCard).join('')}</div>`;
+        }
+
+        html += `
+          <div class="industry-group mb-5">
+            <div class="flex items-center justify-between pb-1.5 mb-2.5 border-b border-emerald-500/40">
+              <div class="flex items-center gap-2">
+                <span class="text-sm">${grp.icon}</span>
+                <span class="font-hud font-bold text-xs text-emerald-300 tracking-wider uppercase">${grpTitle}</span>
+                <span class="text-[10px] px-2 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono-tech">${items.length} LEADS</span>
+              </div>
+              <div class="text-[10px] text-slate-400 font-mono-tech flex items-center gap-2">
+                <span class="text-cyan-400">🌐 ${webItems.length} Online</span>
+                <span>•</span>
+                <span class="text-amber-400">⚠️ ${noWebItems.length} Map-Only</span>
+              </div>
+            </div>
+            ${subBlocksHtml}
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function filterLeads(term) {
+      const q = term.toLowerCase().trim();
+      if (!q) {
+        renderLeads(cachedLeads);
+        return;
+      }
+      const filtered = cachedLeads.filter(l => {
+        const name = (l.name || '').toLowerCase();
+        const cat = (l.category || '').toLowerCase();
+        const ind = (l.industry || '').toLowerCase();
+        const zip = (l.zip_code || '').toLowerCase();
+        const phone = (l.phone || '').toLowerCase();
+        const web = (l.website || '').toLowerCase();
+        const addr = (l.address || '').toLowerCase();
+        const emails = (l.emails || []).join(' ').toLowerCase();
+        return name.includes(q) || cat.includes(q) || ind.includes(q) || zip.includes(q) || phone.includes(q) || web.includes(q) || addr.includes(q) || emails.includes(q);
+      });
+      renderLeads(filtered);
+    }
+
+    async function handleScraperSubmit(e) {
+      e.preventDefault();
+      const catInput = document.getElementById('scraper-input-category');
+      const zipInput = document.getElementById('scraper-input-zip');
+      const limitInput = document.getElementById('scraper-input-limit');
+      const deepInput = document.getElementById('scraper-input-deep');
+      const banner = document.getElementById('scraper-scanning-banner');
+      const bannerTitle = document.getElementById('scraper-status-title');
+      const bannerSub = document.getElementById('scraper-status-sub');
+      const btn = document.getElementById('btn-scraper-launch');
+
+      const category = catInput.value.trim();
+      const zip_code = zipInput.value.trim();
+      const limit = parseInt(limitInput.value) || 10;
+      const deep_scrape = deepInput ? deepInput.checked : true;
+
+      if (!category || !zip_code) return;
+
+      // Show live scanning radar
+      if (banner) {
+        banner.classList.remove('hidden');
+        if (bannerTitle) bannerTitle.textContent = "RADAR ACTIVE: SCANNING SECTORS & EXTRACTING PINS...";
+        if (bannerSub) bannerSub.textContent = `Geolocating zip code ${zip_code}, generating Google Maps place links, parsing web domains...`;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span>⏳ SCANNING...</span>`;
+      }
+      playBeep(880, 0.12);
+
+      // Check if multi-industry segregation is requested
+      const catLower = category.toLowerCase();
+      const isMultiIndustry = category.includes(',') || 
+                              catLower === 'all' || 
+                              catLower === 'everything' || 
+                              catLower.includes('segregat');
+
+      try {
+        let res;
+        if (isMultiIndustry) {
+          let industries = [];
+          if (catLower === 'all' || catLower === 'everything') {
+            industries = ['all'];
+          } else {
+            industries = category.split(',').map(s => s.trim()).filter(Boolean);
+          }
+
+          res = await fetch(`${API_BASE}/api/scraper/multi-industry`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              zip_code: zip_code,
+              industries: industries,
+              limit_per_industry: limit,
+              deep_scrape: deep_scrape
+            })
+          });
+        } else {
+          res = await fetch(`${API_BASE}/api/scraper/businesses`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ category, zip_code, limit, deep_scrape })
+          });
+        }
+
+        if (res.ok) {
+          const data = await res.json();
+          playChord();
+          activeIndustryFilter = 'ALL';
+          await fetchLeads();
+
+          const locStr = data.location?.city ? `${data.location.city}, ${data.location.state}` : `Zip ${zip_code}`;
+          
+          if (isMultiIndustry) {
+            const industryNames = Object.keys(data.by_industry || {}).join(', ') || category;
+            appendIntelligenceCard(
+              `J.A.R.V.I.S. // [MULTI-INDUSTRY SCRAPER]`,
+              `Multi-sector reconnaissance complete, sir.\nLocated **${data.total_leads}** verified leads segregated across **${data.industries_scanned}** sectors (${industryNames}) in **${locStr}**.\nDirect Google Maps place links and extracted contact intelligence are now active in your HUD view.`,
+              [],
+              [],
+              false
+            );
+          } else {
+            appendIntelligenceCard(
+              `J.A.R.V.I.S. // [BIZ SCRAPER]`,
+              `Geospatial scan complete, sir. Located and extracted **${data.leads_found}** verified leads for **${category}** in **${locStr}**.\nAll Google Maps pins and domain email intelligence have been engraved into the persistent SQLite database.`,
+              [],
+              [],
+              false
+            );
+          }
+
+          // Vocal announcement that information is displayed segregated on screen
+          const spokenPhrase = data.vocal_summary || `I have located ${data.total_leads || data.leads_found} verified businesses for zip code ${zip_code}, sir. The information is now displayed on your screen segregated by industry.`;
+          speak(spokenPhrase);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          console.error("Scraper API error:", errData);
+          alert(`Scraper error: ${errData.detail || 'Failed to complete sector scan.'}`);
+        }
+      } catch (err) {
+        console.error("Scraper fetch error:", err);
+        alert(`Connection error communicating with J.A.R.V.I.S. core: ${err.message}`);
+      } finally {
+        if (banner) banner.classList.add('hidden');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<span>🚀 LAUNCH</span>`;
+        }
+      }
+    }
+
+    function exportLeadsCSV() {
+      playBeep(650, 0.06);
+      const zip = document.getElementById('scraper-input-zip')?.value?.trim();
+      let url = `${API_BASE}/api/leads/export`;
+      if (zip && zip.length === 5) {
+        url += `?zip_code=${encodeURIComponent(zip)}`;
+      }
+      window.open(url, '_blank');
+      speak("The lead records have been exported to CSV, sir. The information is displayed on your screen.");
+    }
+
+    async function deleteLead(leadId) {
+      if (!confirm(`Purge business lead #${leadId} from SQLite database, sir?`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/leads/${leadId}`, { method: 'DELETE' });
+        if (res.ok) {
+          playBeep(350, 0.08);
+          await fetchLeads();
+        }
+      } catch (err) {
+        console.error("Error deleting lead:", err);
+      }
+    }
+
+    async function clearAllLeads() {
+      if (!confirm("Are you sure you wish to purge ALL business leads from the database, sir?")) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/leads`, { method: 'DELETE' });
+        if (res.ok) {
+          playBeep(300, 0.12);
+          await fetchLeads();
+        }
+      } catch (err) {
+        console.error("Error clearing leads:", err);
+      }
+    }
+
+    function refreshLeads() {
+      playBeep(600, 0.05);
+      fetchLeads();
+      speak("The archived business leads are now displayed on your screen, sir.");
+    }
+
+    // ==================== MASS COLD EMAIL CAMPAIGN CONTROLLER ====================
+    let cachedCampaignTemplates = null;
+    let cachedCampaignAudience = null;
+    let audienceDebounceTimer = null;
+
+    async function toggleEmailCampaignModal() {
+      const modal = document.getElementById('email-campaign-modal');
+      if (!modal) return;
+      playBeep(700, 0.06);
+      if (modal.classList.contains('hidden')) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        await loadSmtpConfig();
+        await loadCampaignTemplates();
+        await updateCampaignAudiencePreview();
+        speak("Mass outreach and email campaign interface active, sir.");
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function toggleSmtpDrawer() {
+      const drawer = document.getElementById('smtp-settings-drawer');
+      if (!drawer) return;
+      playBeep(600, 0.04);
+      drawer.classList.toggle('hidden');
+      drawer.classList.toggle('flex');
+    }
+
+    async function loadSmtpConfig() {
+      try {
+        const res = await fetch(`${API_BASE}/api/smtp/config`);
+        if (res.ok) {
+          const cfg = await res.json();
+          document.getElementById('smtp-input-host').value = cfg.smtp_host || '';
+          document.getElementById('smtp-input-port').value = cfg.smtp_port || 587;
+          document.getElementById('smtp-input-user').value = cfg.smtp_user || '';
+          document.getElementById('smtp-input-sender').value = cfg.sender_name || 'Tony Stark | Stark Enterprises';
+          document.getElementById('smtp-input-dryrun').checked = cfg.dry_run ?? true;
+          document.getElementById('smtp-input-tls').checked = cfg.use_tls ?? true;
+
+          const badge = document.getElementById('campaign-mode-badge');
+          if (badge) {
+            if (cfg.dry_run) {
+              badge.className = "px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+              badge.innerHTML = "🛡️ DRY-RUN / SIMULATION MODE";
+            } else {
+              badge.className = "px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40 animate-pulse";
+              badge.innerHTML = "⚡ LIVE DISPATCH ARMED";
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Could not fetch SMTP config:", err);
+      }
+    }
+
+    async function saveSmtpConfig() {
+      playBeep(650, 0.06);
+      const host = document.getElementById('smtp-input-host').value.trim();
+      const port = parseInt(document.getElementById('smtp-input-port').value) || 587;
+      const user = document.getElementById('smtp-input-user').value.trim();
+      const pass = document.getElementById('smtp-input-password').value;
+      const sender = document.getElementById('smtp-input-sender').value.trim();
+      const dryrun = document.getElementById('smtp-input-dryrun').checked;
+      const tls = document.getElementById('smtp-input-tls').checked;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/smtp/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            smtp_host: host,
+            smtp_port: port,
+            smtp_user: user,
+            smtp_password: pass,
+            sender_name: sender,
+            dry_run: dryrun,
+            use_tls: tls
+          })
+        });
+        if (res.ok) {
+          speak("SMTP settings secured in SQLite vault, sir.");
+          loadSmtpConfig();
+          const drawer = document.getElementById('smtp-settings-drawer');
+          if (drawer) drawer.classList.add('hidden');
+        } else {
+          alert("Failed to save SMTP configuration.");
+        }
+      } catch (err) {
+        console.error("Save SMTP error:", err);
+      }
+    }
+
+    async function testSmtpConnection() {
+      playBeep(520, 0.05);
+      const host = document.getElementById('smtp-input-host').value.trim();
+      const port = parseInt(document.getElementById('smtp-input-port').value) || 587;
+      const user = document.getElementById('smtp-input-user').value.trim();
+      const pass = document.getElementById('smtp-input-password').value;
+      const tls = document.getElementById('smtp-input-tls').checked;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/smtp/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            smtp_host: host,
+            smtp_port: port,
+            smtp_user: user,
+            smtp_password: pass,
+            use_tls: tls
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          playChord();
+          alert(`SMTP Test Succeeded! Server greeted: ${data.message}`);
+        } else {
+          alert(`SMTP Test Failed: ${data.message}`);
+        }
+      } catch (err) {
+        alert("SMTP Connection error: " + err.message);
+      }
+    }
+
+    async function loadCampaignTemplates() {
+      try {
+        const res = await fetch(`${API_BASE}/api/campaigns/templates`);
+        if (res.ok) {
+          cachedCampaignTemplates = await res.json();
+          const subj = document.getElementById('campaign-subject');
+          if (subj && !subj.value && cachedCampaignTemplates.web_design) {
+            applyTemplatePreset('web_design');
+          }
+        }
+      } catch (err) {
+        console.warn("Could not load templates:", err);
+      }
+    }
+
+    function applyTemplatePreset(key) {
+      if (!cachedCampaignTemplates || !cachedCampaignTemplates[key]) return;
+      playBeep(580, 0.04);
+      const t = cachedCampaignTemplates[key];
+      const nameInput = document.getElementById('campaign-name-input');
+      const subjInput = document.getElementById('campaign-subject');
+      const bodyInput = document.getElementById('campaign-body');
+
+      if (nameInput && !nameInput.value) nameInput.value = t.name;
+      if (subjInput) subjInput.value = t.subject;
+      if (bodyInput) bodyInput.value = t.body;
+
+      updateSingleLeadPreview();
+    }
+
+    function insertVariableTag(tag) {
+      playBeep(640, 0.03);
+      const bodyInput = document.getElementById('campaign-body');
+      if (!bodyInput) return;
+      const start = bodyInput.selectionStart;
+      const end = bodyInput.selectionEnd;
+      const val = bodyInput.value;
+      bodyInput.value = val.substring(0, start) + tag + val.substring(end);
+      bodyInput.focus();
+      bodyInput.selectionStart = bodyInput.selectionEnd = start + tag.length;
+      updateSingleLeadPreview();
+    }
+
+    function debounceAudienceUpdate() {
+      if (audienceDebounceTimer) clearTimeout(audienceDebounceTimer);
+      audienceDebounceTimer = setTimeout(() => {
+        updateCampaignAudiencePreview();
+      }, 350);
+    }
+
+    async function updateCampaignAudiencePreview() {
+      const cat = document.getElementById('campaign-target-cat')?.value.trim() || null;
+      const zip = document.getElementById('campaign-target-zip')?.value.trim() || null;
+      const audience = document.getElementById('campaign-target-audience')?.value || 'all';
+
+      try {
+        const res = await fetch(`${API_BASE}/api/campaigns/preview`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: cat,
+            zip_code: zip,
+            audience_filter: audience
+          })
+        });
+
+        if (res.ok) {
+          cachedCampaignAudience = await res.json();
+          const readyCount = document.getElementById('camp-ready-count');
+          const missingCount = document.getElementById('camp-missing-count');
+          if (readyCount) readyCount.textContent = cachedCampaignAudience.ready_count || 0;
+          if (missingCount) missingCount.textContent = cachedCampaignAudience.missing_email_count || 0;
+
+          // Populate select dropdown
+          const sel = document.getElementById('campaign-preview-lead-select');
+          if (sel) {
+            sel.innerHTML = '<option value="">Select Recipient Lead...</option>';
+            const list = cachedCampaignAudience.ready_recipients || [];
+            list.forEach((lead, idx) => {
+              const opt = document.createElement('option');
+              opt.value = idx;
+              opt.textContent = `${lead.title} (${lead.recipient_email || 'No email'})`;
+              sel.appendChild(opt);
+            });
+            if (list.length > 0) {
+              sel.value = 0;
+            }
+          }
+          updateSingleLeadPreview();
+        }
+      } catch (err) {
+        console.error("Campaign audience preview error:", err);
+      }
+    }
+
+    function renderSelectedLeadPreview() {
+      updateSingleLeadPreview();
+    }
+
+    function updateSingleLeadPreview() {
+      const sel = document.getElementById('campaign-preview-lead-select');
+      const idx = sel ? parseInt(sel.value) : NaN;
+      const subjTpl = document.getElementById('campaign-subject')?.value || '';
+      const bodyTpl = document.getElementById('campaign-body')?.value || '';
+
+      const recEl = document.getElementById('preview-card-recipient');
+      const subjEl = document.getElementById('preview-card-subject');
+      const bodyEl = document.getElementById('preview-card-body');
+
+      let lead = null;
+      if (!isNaN(idx) && cachedCampaignAudience && cachedCampaignAudience.ready_recipients && cachedCampaignAudience.ready_recipients[idx]) {
+        lead = cachedCampaignAudience.ready_recipients[idx];
+      }
+
+      if (!lead) {
+        if (recEl) recEl.textContent = 'None Selected (Add lead with valid email)';
+        if (subjEl) subjEl.textContent = subjTpl || '...';
+        if (bodyEl) bodyEl.textContent = bodyTpl || 'No preview available.';
+        return;
+      }
+
+      if (recEl) recEl.textContent = `${lead.title} <${lead.recipient_email}>`;
+
+      // Helper to render templates client-side for immediate responsive preview
+      const renderStr = (str) => {
+        return str
+          .replace(/\{\{business_name\}\}/g, lead.title || 'Business')
+          .replace(/\{\{city\}\}/g, lead.city || 'your area')
+          .replace(/\{\{category\}\}/g, lead.category || 'business')
+          .replace(/\{\{employee_count\}\}/g, lead.employee_count_str || 'team')
+          .replace(/\{\{website\}\}/g, lead.website || 'your website')
+          .replace(/\{\{phone\}\}/g, lead.phone || '')
+          .replace(/\{\{address\}\}/g, lead.address || '')
+          .replace(/\{\{sender_name\}\}/g, document.getElementById('smtp-input-sender')?.value || 'Tony Stark');
+      };
+
+      if (subjEl) subjEl.textContent = renderStr(subjTpl);
+      if (bodyEl) bodyEl.textContent = renderStr(bodyTpl);
+    }
+
+    async function launchMassCampaign() {
+      const name = document.getElementById('campaign-name-input')?.value.trim() || 'Cold Outreach Campaign';
+      const subj = document.getElementById('campaign-subject')?.value.trim();
+      const body = document.getElementById('campaign-body')?.value.trim();
+      const cat = document.getElementById('campaign-target-cat')?.value.trim() || null;
+      const zip = document.getElementById('campaign-target-zip')?.value.trim() || null;
+      const audience = document.getElementById('campaign-target-audience')?.value || 'all';
+      const maxLeads = parseInt(document.getElementById('campaign-limit-input')?.value) || 25;
+
+      if (!subj || !body) {
+        alert("Please provide both an Email Subject and Email Body template.");
+        return;
+      }
+
+      if (!cachedCampaignAudience || cachedCampaignAudience.ready_count === 0) {
+        alert("No target leads with verified email addresses were found for this criteria. Please scrape leads or adjust filters.");
+        return;
+      }
+
+      const isDryRun = document.getElementById('smtp-input-dryrun')?.checked ?? true;
+      const confirmMsg = isDryRun 
+        ? `Initiate DRY-RUN SIMULATION of campaign "${name}" to ${Math.min(cachedCampaignAudience.ready_count, maxLeads)} lead(s)?`
+        : `⚠️ WARNING: LIVE DISPATCH MODE!\n\nSend real emails for campaign "${name}" to ${Math.min(cachedCampaignAudience.ready_count, maxLeads)} verified lead(s)?`;
+
+      if (!confirm(confirmMsg)) return;
+
+      playChord();
+      speak("Executing campaign broadcast sequence. Transmitting to business targets now.");
+
+      // Setup UI progress
+      const progressWrapper = document.getElementById('campaign-progress-wrapper');
+      const progressBar = document.getElementById('campaign-progress-bar');
+      const progressPct = document.getElementById('campaign-progress-pct');
+      const progressStatus = document.getElementById('campaign-progress-status');
+      const terminal = document.getElementById('campaign-audit-terminal');
+      const launchBtn = document.getElementById('btn-launch-campaign');
+
+      if (progressWrapper) progressWrapper.classList.remove('hidden');
+      if (progressWrapper) progressWrapper.classList.add('flex');
+      if (progressBar) progressBar.style.width = '10%';
+      if (progressPct) progressPct.textContent = '10%';
+      if (progressStatus) progressStatus.textContent = 'Initiating SMTP handshakes...';
+      if (launchBtn) launchBtn.disabled = true;
+
+      if (terminal) {
+        terminal.innerHTML = `<div class="text-cyan-400 font-bold">[${new Date().toLocaleTimeString()}] CAMPAIGN LAUNCHED: "${name}"</div>
+        <div class="text-purple-300">Audience: ${audience} | Mode: ${isDryRun ? 'SIMULATION' : 'LIVE TRANSMISSION'}</div>`;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/api/campaigns/dispatch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            campaign_name: name,
+            subject_template: subj,
+            body_template: body,
+            category: cat,
+            zip_code: zip,
+            audience_filter: audience,
+            max_recipients: maxLeads
+          })
+        });
+
+        if (res.ok) {
+          const result = await res.json();
+          if (progressBar) progressBar.style.width = '100%';
+          if (progressPct) progressPct.textContent = '100%';
+          if (progressStatus) progressStatus.textContent = `Completed: ${result.sent_count} sent, ${result.failed_count} failed`;
+
+          if (terminal && result.logs) {
+            result.logs.forEach(log => {
+              const row = document.createElement('div');
+              const statusColor = log.status === 'sent' || log.status === 'simulated' ? 'text-emerald-400' : 'text-rose-400';
+              row.className = statusColor;
+              row.textContent = `[${log.status.toUpperCase()}] ${log.business_name} (${log.recipient_email}) -> ${log.subject}`;
+              terminal.appendChild(row);
+            });
+            terminal.scrollTop = terminal.scrollHeight;
+          }
+
+          playChord();
+          speak(`Campaign transmission complete, sir. ${result.sent_count} outreach dispatches registered successfully.`);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          alert(`Campaign dispatch failed: ${errData.detail || 'Unknown error'}`);
+        }
+      } catch (err) {
+        console.error("Campaign dispatch error:", err);
+        alert("Campaign transmission failed: " + err.message);
+      } finally {
+        if (launchBtn) launchBtn.disabled = false;
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const guideModal = document.getElementById('guide-modal');
+        if (guideModal && !guideModal.classList.contains('hidden')) {
+          toggleGuideModal();
+        }
+        const memModal = document.getElementById('memory-modal');
+        if (memModal && !memModal.classList.contains('hidden')) {
+          toggleMemoryModal();
+        }
+        const scraperModal = document.getElementById('scraper-modal');
+        if (scraperModal && !scraperModal.classList.contains('hidden')) {
+          toggleScraperModal();
+        }
+        const emailModal = document.getElementById('email-campaign-modal');
+        if (emailModal && !emailModal.classList.contains('hidden')) {
+          toggleEmailCampaignModal();
+        }
+      }
+    });
+
+    function requestBackendStatusReport() {
+      playChord();
+      handleCommandString("Run suit telemetry diagnostic and give me a full status report");
+    }
+
+    function handleVoiceButton() {
+      playBeep(700, 0.08);
+      isListening = !isListening;
+      const dot = document.getElementById('voice-status-dot');
+      const text = document.getElementById('voice-status-text');
+      const label = document.getElementById('voice-btn-label');
+      const btn = document.getElementById('btn-voice-talk');
+
+      if (isListening) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+        text.textContent = "VOICE SENSORS ACTIVE // LISTENING TO SIR...";
+        text.className = "text-emerald-400 font-bold";
+        label.textContent = "LISTENING...";
+        btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-400 bg-emerald-500/30 text-emerald-300 font-hud text-xs tracking-wider glow-cyan";
+        speak("Listening, sir.");
+
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          const recognition = new SpeechRecognition();
+          recognition.continuous = false;
+          recognition.interimResults = false;
+          recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            handleCommandString(transcript);
+            handleVoiceButton();
+          };
+          recognition.onerror = () => handleVoiceButton();
+          recognition.start();
+        } else {
+          setTimeout(() => {
+            if (isListening) {
+              handleCommandString("Run full telemetry diagnostic on Mark 85");
+              handleVoiceButton();
+            }
+          }, 3500);
+        }
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-cyan-400 animate-pulse";
+        text.textContent = "SYNAPSE AUDIO MONITOR // LIVE SPECTRUM";
+        text.className = "";
+        label.textContent = "PUSH TO TALK";
+        btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-cyan-400 bg-cyan-500/20 text-cyan-300 font-hud text-xs tracking-wider hover:bg-cyan-500 hover:text-slate-950 transition-all glow-cyan group";
+      }
+    }
+
+    async function triggerProtocol(proto) {
+      playChord();
+      try {
+        const res = await fetch(`${API_BASE}/api/protocols/execute`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ protocol_name: proto })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          appendChat("J.A.R.V.I.S.", `Protocol '${data.protocol}' executed successfully, sir.`);
+          speak(`Protocol ${data.protocol} engaged, sir.`);
+          return;
+        }
+      } catch (e) {}
+
+      // Fallback
+      appendChat("J.A.R.V.I.S.", `Protocol '${proto}' triggered on local subsystems, sir.`);
+      speak(`${proto.replace('_', ' ')} protocol engaged, sir.`);
+    }
+
+    function formatMarkdownHtml(text, sources = []) {
+      if (!text) return '';
+      let html = text;
+      
+      // Escape basic html
+      html = html.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+      // Replace citations [1], [2] with clickable links
+      html = html.replace(/\[(\d+)\]/g, (match, p1) => {
+        const idx = parseInt(p1) - 1;
+        const src = sources && sources[idx];
+        if (src && src.url) {
+          return `<a href="${src.url}" target="_blank" class="inline-block mx-0.5 px-1.5 py-0.2 rounded bg-cyan-950/80 border border-cyan-400/50 text-cyan-300 font-bold hover:bg-cyan-500 hover:text-slate-950 transition-all cursor-pointer" title="${src.title || 'Source'}">[${p1}]</a>`;
+        }
+        return `<span class="inline-block mx-0.5 px-1.5 py-0.2 rounded bg-cyan-950/60 text-cyan-400 font-bold">[${p1}]</span>`;
+      });
+
+      // Headers (### Header)
+      html = html.replace(/^### (.*?)$/gm, '<h4 class="font-hud text-xs text-amber-400 font-bold mt-2.5 mb-1 tracking-wider uppercase border-b border-amber-500/20 pb-0.5">$1</h4>');
+      // Bold (**text**)
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong class="text-cyan-200 font-semibold">$1</strong>');
+      // Bullets (• text or - text)
+      html = html.replace(/^[•\-] (.*?)$/gm, '<div class="flex items-start gap-1.5 my-1 ml-1 text-slate-300"><span class="text-cyan-400 mt-0.5">▸</span><span>$1</span></div>');
+      // Paragraphs
+      html = html.replace(/\n\n/g, '<div class="h-2"></div>');
+
+      return html;
+    }
+
+    function appendSearchingCard(query) {
+      const stream = document.getElementById('chat-stream');
+      const card = document.createElement('div');
+      card.id = "active-search-card";
+      card.className = "p-3 rounded-lg bg-cyan-950/50 border border-cyan-400/50 text-cyan-300 text-xs font-mono-tech animate-pulse flex flex-col gap-1.5 shadow-[0_0_15px_rgba(0,240,255,0.2)]";
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+            <span class="font-hud tracking-wider text-cyan-300 font-bold">SCANNING GLOBAL WEB INDICES...</span>
+          </div>
+          <span class="text-[10px] text-amber-400">STATUS: ACTIVE QUERY</span>
+        </div>
+        <div class="text-slate-300 text-[11px] truncate">
+          <span class="text-slate-500">QUERY:</span> "${query}"
+        </div>
+        <div class="w-full bg-slate-900 rounded-full h-1 overflow-hidden border border-cyan-500/30 mt-0.5">
+          <div class="h-full bg-gradient-to-r from-cyan-500 via-teal-300 to-cyan-500 w-2/3 animate-scan-line"></div>
+        </div>
+      `;
+      stream.appendChild(card);
+      stream.scrollTop = stream.scrollHeight;
+      return card;
+    }
+
+    function removeSearchingCard() {
+      const card = document.getElementById('active-search-card');
+      if (card) card.remove();
+    }
+
+    function appendIntelligenceCard(sender, rawText, sources = [], followUps = [], isUser = false, shouldScroll = true) {
+      removeSearchingCard();
+      const stream = document.getElementById('chat-stream');
+      const item = document.createElement('div');
+      item.className = isUser ? 
+        "p-3 rounded-xl bg-slate-900/85 border-l-2 border-amber-400 text-slate-200" :
+        "p-3 rounded-xl bg-slate-950/80 border border-cyan-500/30 border-l-4 border-l-cyan-400 text-slate-200 shadow-[0_0_20px_rgba(0,240,255,0.08)]";
+      
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const formattedContent = isUser ? rawText : formatMarkdownHtml(rawText, sources);
+
+      let sourcesHtml = '';
+      if (sources && sources.length > 0) {
+        const sourcePills = sources.map((s, i) => {
+          const domain = s.url ? (new URL(s.url)).hostname.replace('www.', '') : 'web';
+          const title = s.title || `Source ${i+1}`;
+          return `
+            <a href="${s.url}" target="_blank" class="flex items-center gap-1 px-2 py-1 rounded bg-cyan-950/70 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono-tech hover:border-cyan-300 hover:bg-cyan-900/40 transition-all group" title="${title}">
+              <span class="text-amber-400 font-bold">[${i+1}]</span>
+              <span class="truncate max-w-[130px]">${title}</span>
+              <span class="text-slate-500 text-[9px]">(${domain})</span>
+              <span class="text-cyan-400 group-hover:translate-x-0.5 transition-transform">↗</span>
+            </a>
+          `;
+        }).join('');
+
+        sourcesHtml = `
+          <div class="mt-2.5 pt-2 border-t border-cyan-500/20">
+            <div class="text-[9px] font-hud tracking-wider text-cyan-400 mb-1.5 flex items-center gap-1.5">
+              <svg class="w-3 h-3 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+              <span>VERIFIED SOURCES (${sources.length})</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${sourcePills}
+            </div>
+          </div>
+        `;
+      }
+
+      let followUpsHtml = '';
+      if (followUps && followUps.length > 0) {
+        const chips = followUps.map(f => `
+          <button onclick="quickFill('${f.replace(/'/g, "\\'")}')" class="w-full text-left px-2.5 py-1.5 rounded bg-slate-900/80 border border-cyan-500/25 hover:border-cyan-300 hover:bg-cyan-950/50 text-cyan-200 text-[11px] font-mono-tech transition-all flex items-center justify-between group">
+            <span class="truncate mr-2">💬 ${f}</span>
+            <span class="text-cyan-400 opacity-0 group-hover:opacity-100 transition-opacity">↵</span>
+          </button>
+        `).join('');
+
+        followUpsHtml = `
+          <div class="mt-2.5 pt-2 border-t border-cyan-500/20">
+            <div class="text-[9px] font-hud tracking-wider text-amber-400 mb-1.5 flex items-center gap-1">
+              <span>OPTIONAL FOLLOW-UPS:</span>
+            </div>
+            <div class="space-y-1">
+              ${chips}
+            </div>
+          </div>
+        `;
+      }
+
+      item.innerHTML = `
+        <div class="flex justify-between text-[10px] ${isUser ? 'text-amber-400' : 'text-cyan-400'} mb-1.5 font-hud">
+          <span>${sender}</span>
+          <span class="text-slate-500">${timeStr}</span>
+        </div>
+        <div class="text-xs font-mono-tech leading-relaxed space-y-1">${formattedContent}</div>
+        ${sourcesHtml}
+        ${followUpsHtml}
+      `;
+
+      stream.appendChild(item);
+      if (shouldScroll) {
+        if (isUser) {
+          stream.scrollTop = stream.scrollHeight;
+        } else {
+          // Scroll ONLY internally within chat-stream without affecting browser window
+          const targetY = item.offsetTop - stream.offsetTop;
+          stream.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+        }
+      }
+    }
+
+    function appendChat(sender, text, isUser = false, autoScroll = true) {
+      appendIntelligenceCard(sender, text, [], [], isUser, autoScroll);
+    }
+
+    function appendToolCard(toolName, outputText) {
+      const stream = document.getElementById('chat-stream');
+      const card = document.createElement('div');
+      card.className = "p-2 rounded bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono-tech flex items-center gap-2";
+      card.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div>
+          <span class="font-bold">[ACTION EXECUTED: ${toolName}]</span>
+          <span class="text-slate-300 ml-1">${outputText}</span>
+        </div>
+      `;
+      stream.appendChild(card);
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function submitCommand(e) {
+      e.preventDefault();
+      const input = document.getElementById('command-input');
+      const val = input.value.trim();
+      if (!val) return;
+      handleCommandString(val);
+      input.value = '';
+    }
+
+    function quickFill(text) {
+      playBeep(600, 0.05);
+      handleCommandString(text);
+    }
+
+    async function handleCommandString(cmd) {
+      playBeep(520, 0.08);
+      appendIntelligenceCard("MR. STARK", `"${cmd}"`, [], [], true);
+
+      // Check if command is a search query to display instant radar animation
+      const lower = cmd.toLowerCase();
+      const isSearch = lower.includes("search") || lower.includes("look up") || lower.includes("find online") || lower.includes("news on") || lower.includes("weather");
+      if (isSearch) {
+        appendSearchingCard(cmd);
+      }
+
+      // Call FastAPI Backend
+      try {
+        const startT = performance.now();
+        const res = await fetch(`${API_BASE}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: cmd, mode: currentModel, audio_enabled: audioEnabled, client_speaks: true })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          removeSearchingCard();
+          const latency = Math.round(performance.now() - startT);
+          document.getElementById('latency-stat').textContent = `${latency}ms`;
+
+          // Display tool results if any (excluding web_search which is rendered via intelligence card)
+          if (data.tool_results && data.tool_results.length > 0) {
+            data.tool_results.forEach(tr => {
+              if (tr.tool !== 'web_search') {
+                const outMsg = tr.output?.message || JSON.stringify(tr.output);
+                appendToolCard(tr.tool, outMsg);
+              }
+            });
+          }
+
+          appendIntelligenceCard(`J.A.R.V.I.S. // [${data.model}]`, data.reply, data.sources || [], data.follow_ups || [], false);
+          fetchMemories();
+          fetchLeads();
+          
+          // Track that J.A.R.V.I.S. is speaking (for barge-in / interruption)
+          isJarvisSpeaking = true;
+          const spokenText = data.vocal_summary || data.reply.split('\n')[0];
+          const wordsCount = spokenText.split(' ').length;
+          const estimatedDurationMs = Math.max(1800, (wordsCount / 180) * 60 * 1000 + 700);
+
+          if (speechTimer) clearTimeout(speechTimer);
+          speechTimer = setTimeout(() => {
+            isJarvisSpeaking = false;
+            if (continuousMode) {
+              const txt = document.getElementById('voice-status-text');
+              if (txt) {
+                txt.textContent = "LIVE DUPLEX // LISTENING TO SIR...";
+                txt.className = "text-emerald-400 font-bold";
+              }
+              try {
+                if (globalRecognition) globalRecognition.start();
+              } catch (e) {}
+            }
+          }, estimatedDurationMs);
+
+          // Butler speech: speak via browser directly through audio output
+          if (audioEnabled) {
+            speak(spokenText);
+          }
+          return;
+        }
+      } catch (e) {
+        console.warn("Backend call failed, using client fallback:", e);
+      }
+
+      // Standalone Fallback
+      removeSearchingCard();
+      setTimeout(() => {
+        playBeep(880, 0.1);
+        const reply = `Command received: "${cmd}". Routing through ${currentModel.toUpperCase()} tier. Subsystems responding, sir.`;
+        appendIntelligenceCard("J.A.R.V.I.S. // [STANDALONE]", reply, [], [], false);
+        speak(reply);
+      }, 400);
+    }
+
+    window.addEventListener('load', () => {
+      window.scrollTo(0, 0);
+      fetchMemories();
+      fetchLeads();
+    });
+    window.scrollTo(0, 0);
+  </script>
+</body>
+</html>
