@@ -1,0 +1,25 @@
+# ==============================================================================
+# docker-compose.yml // J.A.R.V.I.S. Core (Stark Industries Mark LXXXV)
+# ==============================================================================
+version: '3.8'
+
+services:
+  jarvis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jarvis-core
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PORT=8000
+    volumes:
+      # Persist SQLite database so memories & business leads are preserved
+      - ./backend/jarvis.db:/app/backend/jarvis.db
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
