@@ -323,14 +323,22 @@ async def stop_speech_endpoint():
 async def chat_endpoint(req: ChatRequest):
     start_time = time.time()
     
-    # 1. Log user message
-    log_message(req.session_id, "user", req.message)
+    # Clean speech recognition disfluencies & false starts
+    from llama_client import clean_conversational_utterance, resolve_coreference
+    clean_msg = clean_conversational_utterance(req.message)
 
-    # 2. Query Llama / Native Engine
+    # 1. Retrieve recent dialogue history
     history = get_recent_messages(limit=6)
     formatted_history = [{"role": h["role"], "content": h["content"]} for h in history]
-    
-    ai_result = await generate_llm_response(req.message, req.mode or "speed", formatted_history)
+
+    # Resolve anaphoric pronouns ('on this', 'who made it', etc.) using history
+    resolved_msg = resolve_coreference(clean_msg or req.message, formatted_history)
+
+    # Log clean user message
+    log_message(req.session_id, "user", clean_msg or req.message)
+
+    # 2. Query Llama / Native Engine
+    ai_result = await generate_llm_response(resolved_msg, req.mode or "speed", formatted_history)
     
     # 3. Execute any detected tool calls
     tool_outputs = []

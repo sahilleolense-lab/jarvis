@@ -2997,15 +2997,33 @@
       handleCommandString(text);
     }
 
+    function cleanConversationalInput(text) {
+      if (!text) return "";
+      let t = text.trim();
+      const disfluencies = [
+        /^(?:who['’]?s\s+(?:the\s+)?)?(?:wait\s+)?(?:hold\s+on|wait\s+a\s+(?:sec|second|minute)|hold\s+up|wait|stop)\s*(?:,|\s+)?(?:wait\s+)?(?:hold\s+on\s+)?/i,
+        /^(?:hey\s+)?(?:jarvis\s+)?(?:wait|hold\s+on|stop|listen)\s*(?:,|\s+)?/i,
+        /^(?:actually\s+|sorry\s+|excuse\s+me\s+)?(?:wait\s+)?(?:hold\s+on\s+)?/i,
+        /^(?:wait|hold\s+on|stop)\s*(?:,|\s+)?/i,
+        /^who['’]?s\s+the\s+(?=who\s+is)/i
+      ];
+      for (const d of disfluencies) {
+        t = t.replace(d, '').trim();
+      }
+      t = t.replace(/\b(?:uh|um|er|ah)\b/gi, '').replace(/\s+/g, ' ').trim();
+      return t;
+    }
+
     async function handleCommandString(cmd) {
       playBeep(520, 0.08);
-      appendIntelligenceCard("MR. STARK", `"${cmd}"`, [], [], true);
+      const cleanCmd = cleanConversationalInput(cmd) || cmd;
+      appendIntelligenceCard("MR. STARK", `"${cleanCmd}"`, [], [], true);
 
       // Check if command is a search query to display instant radar animation
-      const lower = cmd.toLowerCase();
+      const lower = cleanCmd.toLowerCase();
       const isSearch = lower.includes("search") || lower.includes("look up") || lower.includes("find online") || lower.includes("news on") || lower.includes("weather");
       if (isSearch) {
-        appendSearchingCard(cmd);
+        appendSearchingCard(cleanCmd);
       }
 
       // Call FastAPI Backend
@@ -3014,7 +3032,7 @@
         const res = await fetch(`${API_BASE}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: cmd, mode: currentModel, audio_enabled: audioEnabled, client_speaks: true })
+          body: JSON.stringify({ message: cleanCmd, mode: currentModel, audio_enabled: audioEnabled, client_speaks: true })
         });
 
         if (res.ok) {
