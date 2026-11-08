@@ -1246,8 +1246,7 @@ def scrape_multi_industry_by_zip(
 
     vocal_summary = (
         f"I have located {total_count} businesses across {len(segregated_results)} industries for zip code {clean_zip}, sir: "
-        f"{total_with_websites} with verified websites and {total_no_websites} map-only listings, segregated across employee headcount tiers. "
-        "The information is now displayed on your screen."
+        f"{total_with_websites} with verified websites and {total_no_websites} map-only listings, segregated across employee headcount tiers."
     )
 
     return {

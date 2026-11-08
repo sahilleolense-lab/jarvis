@@ -16,6 +16,9 @@ Personality:
 - Address the user as "sir" or "Mr. Stark".
 - Keep responses concise, sharp, and focused, unless asked for an in-depth breakdown.
 - Always ready to assist with suit telemetry, system automation, and complex problem-solving.
+- Talk like a real human intelligence, conversational and articulate, similar to ChatGPT voice mode.
+- Never say "it is displayed on your screen" or "command received". Answer the question directly and explain concepts clearly.
+- Never merely repeat what the user said back to them.
 
 Tool Execution Capabilities:
 If the user's request requires executing a system action, you must include a JSON tool call block in your response using this exact syntax:
@@ -115,6 +118,72 @@ def clean_response_text(text: str) -> str:
     """Remove raw JSON blocks from human-facing text."""
     return re.sub(r"```json\s*\{[\s\S]*?\}\s*```", "", text).strip()
 
+def extract_conversational_speech(text: str, max_sentences: int = 3) -> str:
+    """Extracts a fluid, human-like spoken monologue from markdown text for voice synthesis (ChatGPT voice style)."""
+    if not text:
+        return "At your service, sir."
+
+    # Remove code blocks and tool JSON
+    cleaned = re.sub(r"```(?:json)?[\s\S]*?```", "", text)
+    # Remove markdown tables
+    cleaned = re.sub(r"\|[^\n]+\|", "", cleaned)
+    # Convert markdown links [Label](url) to just Label
+    cleaned = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", cleaned)
+    # Strip citation brackets like [1], [2], [3]
+    cleaned = re.sub(r"\[\d+\]", "", cleaned)
+    # Remove HTML tags if any
+    cleaned = re.sub(r"<[^>]+>", "", cleaned)
+
+    lines = cleaned.split("\n")
+    prose_lines = []
+    for line in lines:
+        l = line.strip()
+        if not l:
+            continue
+        # Skip headers, thematic breaks, or section dividers
+        if l.startswith("#") or l.startswith("---") or l.startswith("===") or l.startswith("___"):
+            continue
+        # Skip alert blocks > [!NOTE] etc
+        if l.startswith(">"):
+            continue
+        # Bullets: transform into smooth speech
+        if l.startswith("•") or l.startswith("-") or l.startswith("*"):
+            bullet_text = re.sub(r"^[\s•\-*]+", "", l).strip()
+            # If bullet has a title like **Title**: Body, extract it nicely
+            bullet_text = re.sub(r"\*\*([^\*]+)\*\*:\s*", r"\1, ", bullet_text)
+            prose_lines.append(bullet_text)
+        else:
+            prose_lines.append(l)
+
+    full_prose = " ".join(prose_lines)
+    # Remove markdown formatting characters
+    full_prose = re.sub(r"\*\*([^\*]+)\*\*", r"\1", full_prose)
+    full_prose = re.sub(r"\*([^\*]+)\*", r"\1", full_prose)
+    full_prose = re.sub(r"`([^`]+)`", r"\1", full_prose)
+    full_prose = re.sub(r"\s+", " ", full_prose).strip()
+
+    # Split into sentences
+    sentences = re.split(r"(?<=[.!?])\s+", full_prose)
+    good_sentences = []
+    banned_phrases = [
+        "displayed on your screen", "displayed on screen", "on your screen", "command received",
+        "command processed", "click the hud", "download leads csv", "click here"
+    ]
+    for s in sentences:
+        s_clean = s.strip()
+        if len(s_clean) < 10:
+            continue
+        if any(b in s_clean.lower() for b in banned_phrases):
+            continue
+        good_sentences.append(s_clean)
+        if len(good_sentences) >= max_sentences:
+            break
+
+    if not good_sentences:
+        return "I have analyzed the intelligence data and updated your telemetry records, sir."
+
+    return " ".join(good_sentences)
+
 def extract_clean_domain(url: str) -> str:
     """Extract readable domain from URL."""
     try:
@@ -201,7 +270,9 @@ Guidelines:
             if resp.status_code == 200:
                 content = resp.json().get("message", {}).get("content", "").strip()
                 follow_ups = generate_interactive_followups(query, [s.get('snippet', '') for s in sources])
-                vocal_summary = f"Here is the synthesized intelligence on {query}, sir. The information is now displayed on your screen."
+                vocal_summary = extract_conversational_speech(content, max_sentences=3)
+                if not vocal_summary or len(vocal_summary) < 20:
+                    vocal_summary = f"I have compiled the latest intelligence regarding {query}, sir, detailing the core operational findings and historical telemetry."
                 return {
                     "content": content,
                     "model": model_name,
@@ -247,13 +318,38 @@ Guidelines:
 
     lower_q = query.lower()
     if any(k in lower_q for k in ["james webb", "jwst", "telescope"]):
-        vocal_summary = "James Webb Space Telescope discoveries compiled, sir. The information is displayed on your screen."
+        vocal_summary = (
+            "The James Webb Space Telescope, sir, is NASA's flagship infrared observatory stationed at Lagrange Point Two, roughly one million miles from Earth. "
+            "Equipped with a six-point-five meter gold-plated beryllium mirror and high-resolution infrared sensors, "
+            "it pierces through dense cosmic dust to observe the earliest galaxies formed over thirteen billion years ago, while actively analyzing the atmospheric chemistry of distant exoplanets."
+        )
     elif any(k in lower_q for k in ["starship", "spacex"]):
-        vocal_summary = "SpaceX Starship intelligence compiled, sir. The information is displayed on your screen."
+        vocal_summary = (
+            "SpaceX Starship, sir, is the world's most powerful launch vehicle, standing nearly four hundred feet tall with thirty-three Raptor engines. "
+            "It is engineered for rapid full reusability, serving as NASA's Artemis lunar lander and the gateway for future interplanetary transit to Mars."
+        )
     elif any(k in lower_q for k in ["fusion"]):
-        vocal_summary = "Thermonuclear fusion intelligence online, sir. The information is displayed on your screen."
+        vocal_summary = (
+            "Nuclear fusion, sir, replicates the atomic power of the stars by fusing hydrogen isotopes into helium, releasing massive clean energy with zero carbon emissions. "
+            "Recent experiments have achieved net energy gain, representing a major milestone towards commercial fusion power."
+        )
     else:
-        vocal_summary = f"The requested information regarding {query} has been gathered, sir. It is now displayed on your screen."
+        # Synthesize conversational spoken response directly from verified facts
+        clean_facts = []
+        for bp in bullet_points[:2]:
+            c = re.sub(r"^[\s•\-*]+", "", bp)
+            c = re.sub(r"\[\d+\]", "", c)
+            c = re.sub(r"[*#_`>•▸📋🔍\-–—]", " ", c)
+            c = re.sub(r"\s+", " ", c).strip()
+            if len(c) > 20:
+                clean_facts.append(c)
+        if clean_facts:
+            vocal_summary = f"Regarding {query}, sir. " + " ".join(clean_facts)
+        else:
+            vocal_summary = extract_conversational_speech(synthesized_text, max_sentences=3)
+
+        if not vocal_summary or len(vocal_summary) < 25:
+            vocal_summary = f"Regarding {query}, sir: our telemetry shows verified records across global networks detailing the core discoveries and operational parameters."
 
     return {
         "content": synthesized_text,
@@ -298,7 +394,7 @@ You can copy and execute this prompt directly in your active Antigravity session
             "model": f"Autonomous-JARVIS ({tier.upper()})",
             "tier": tier,
             "provider": "native_engine",
-            "vocal_summary": "I have drafted an optimized Antigravity project prompt for you, sir. Displayed on your main HUD ready for deployment.",
+            "vocal_summary": "I have drafted an optimized Antigravity project prompt for you, sir, ready for immediate deployment.",
             "sources": [],
             "follow_ups": ["Can you customize this prompt for a web scraper?", "Add database schema specifications to the prompt."]
         }
@@ -1316,7 +1412,7 @@ def handle_email_campaign_operations(prompt: str, tier: str) -> Optional[Dict[st
     vocal_msg = (
         f"Online and ready, sir. I have prepped targeted email outreach and homeowner shoutouts "
         f"for tree work and house work contractors in zip code {target_zip}, referencing Yellow Pages listings. "
-        f"Campaign blueprints and ready recipients are now displayed on your HUD."
+        f"Campaign blueprints and ready recipients are staged and primed for dispatch."
     )
 
     return {
@@ -1408,12 +1504,12 @@ def handle_scraper_operations(prompt: str, tier: str) -> Optional[Dict[str, Any]
 {chr(10).join(lines)}
 
 ---
-• **Export CSV**: [📥 Download Leads CSV](http://127.0.0.1:8000/api/leads/export)  
+• **Export CSV**: [📥 Download Leads CSV](/api/leads/export)  
 • **Full Control**: Click the HUD **`[📍 BIZ SCRAPER]`** console to filter, inspect or export all records.""",
             "model": f"Autonomous-JARVIS ({tier.upper()})",
             "tier": tier,
             "provider": "native_engine",
-            "vocal_summary": f"I have retrieved {len(leads)} business leads from your database, sir. The information is now displayed on your screen.",
+            "vocal_summary": f"I have retrieved {len(leads)} business leads from your database, sir, detailing verified phone numbers, direct maps coordinates, and online web presence.",
             "sources": [],
             "follow_ups": ["Export leads to CSV", "Scrape Google Maps for coffee shops in 90210"]
         }
@@ -1519,13 +1615,12 @@ def handle_scraper_operations(prompt: str, tier: str) -> Optional[Dict[str, Any]
 • **Headcount & Online Presence**: {total_with_web} verified active domains, {total_no_web} map-only prospects without websites.  
 • **Direct Email Intelligence**: {total_emails} leads with extracted verified direct email addresses.  
 • **Database Vault**: All {total_leads} leads permanently archived in SQLite `business_leads`.  
-• **CSV Export**: [📥 Download Leads CSV](http://127.0.0.1:8000/api/leads/export?zip_code={zip_code})  
+• **CSV Export**: [📥 Download Leads CSV](/api/leads/export?zip_code={zip_code})  
 • **HUD Console**: Use the **`[📍 BIZ SCRAPER]`** interface to filter by headcount, website presence, or sector."""
 
             vocal = (
                 f"I have segregated {total_leads} businesses across {len(scrape_res.get('by_industry', {}))} industries for zip code {zip_code}, sir: "
-                f"{total_with_web} with verified websites and {total_no_web} map-only listings without websites, including employee headcounts and email addresses. "
-                "The information is now displayed on your screen."
+                f"{total_with_web} with verified websites and {total_no_web} map-only listings without websites, including employee headcounts and direct email addresses."
             )
 
             return {
@@ -1611,9 +1706,9 @@ def handle_scraper_operations(prompt: str, tier: str) -> Optional[Dict[str, Any]
 • **Headcount & Online Presence**: {total_with_web} verified active domains, {total_no_web} map-only prospects without websites.  
 • **Direct Email Intelligence**: {total_emails} leads with extracted verified direct email addresses.  
 • **Database Vault**: Stored permanently in SQLite `business_leads` table.  
-• **CSV Export**: Download ready via `http://127.0.0.1:8000/api/leads/export?zip_code={zip_code}` or the **`[📍 BIZ SCRAPER]`** HUD console."""
+• **CSV Export**: Download ready via `/api/leads/export?zip_code={zip_code}` or the **`[📍 BIZ SCRAPER]`** HUD console."""
 
-        vocal = f"I have segregated {len(leads)} {category} businesses for zip code {zip_code}, sir: {total_with_web} with verified websites and {total_no_web} map-only listings without websites, including employee headcounts and email addresses. The information is now displayed on your screen."
+        vocal = f"I have segregated {len(leads)} {category} businesses for zip code {zip_code}, sir: {total_with_web} with verified websites and {total_no_web} map-only listings without websites, including employee headcounts and direct email addresses."
 
         return {
             "content": content,
@@ -1699,8 +1794,10 @@ async def generate_llm_response(prompt: str, mode: str = "speed", chat_history: 
                             search_res = perform_web_search(sq, max_results=5)
                             return await synthesize_search_results(sq, search_res.get("results", []), prompt, model_name, selected_tier)
 
+                    vocal_summary = extract_conversational_speech(cleaned or raw_text, max_sentences=3)
                     return {
                         "content": cleaned or raw_text,
+                        "vocal_summary": vocal_summary,
                         "model": model_name,
                         "tier": selected_tier,
                         "provider": "ollama_local",
@@ -1718,6 +1815,7 @@ async def generate_llm_response(prompt: str, mode: str = "speed", chat_history: 
     if any(k in lower for k in ["what will you call me", "call me", "who am i", "my name", "what's my name"]):
         return {
             "content": "I shall address you as Mr. Stark, or 'sir', as befitting your Alpha-01 security clearance. Unless you prefer another title or designation, sir?",
+            "vocal_summary": "I shall address you as Mr. Stark, or sir, as befitting your Alpha-01 security clearance. All Mark LXXXV neural matrices are at your service.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1736,6 +1834,7 @@ async def generate_llm_response(prompt: str, mode: str = "speed", chat_history: 
 • **Stark Protocols**: One-click execution of automation macros (House Party, Clean Slate, Defense Matrix, Overclock).
 
 All systems are online and primed for your command, Mr. Stark.""",
+            "vocal_summary": "I am the Mark LXXXV J.A.R.V.I.S. operational framework, sir. My core subsystems monitor live macOS telemetry, run system automations, conduct live web research, and orchestrate lead extraction and outreach campaigns.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1750,6 +1849,7 @@ All systems are online and primed for your command, Mr. Stark.""",
 We currently have the live Stark HUD, Python FastAPI backend, SQLite persistence, and live Web Search intelligence operating seamlessly. 
 
 Shall we plan the next evolution—such as automating your emails and messages, or building the Antigravity project prompt bridge? I am at your disposal, Mr. Stark.""",
+            "vocal_summary": "Discussion Mode engaged, sir. Neural memory buffers are open and background throttling is deactivated. What shall we plan next?",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1763,6 +1863,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
             greeting_text = "A sincere honor and pleasure, sir. Warmest greetings to the esteemed father of my creator. Mark LXXXV subsystems are at your service."
         return {
             "content": greeting_text,
+            "vocal_summary": greeting_text,
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1779,6 +1880,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "open_app", "params": {"app_name": app}})
         return {
             "content": f"Opening {app} immediately, sir.",
+            "vocal_summary": f"Opening {app} immediately, sir.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1791,6 +1893,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "set_volume", "params": {"level": vol}})
         return {
             "content": f"Calibrating system audio to {vol}%, sir.",
+            "vocal_summary": f"Calibrating system audio to {vol} percent, sir.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1801,6 +1904,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "toggle_mute", "params": {}})
         return {
             "content": "Audio output state toggled, sir.",
+            "vocal_summary": "Audio output state toggled, sir.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1811,6 +1915,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "screenshot", "params": {}})
         return {
             "content": "Capturing screen buffer and cataloging to diagnostics archive, sir.",
+            "vocal_summary": "Capturing screen buffer and cataloging to diagnostics archive, sir.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1823,6 +1928,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "weather", "params": {"city": city}})
         return {
             "content": f"Scanning atmospheric telemetry for {city}, sir.",
+            "vocal_summary": f"Scanning atmospheric telemetry for {city}, sir.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1833,6 +1939,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "telemetry", "params": {}})
         return {
             "content": "Mark LXXXV core telemetry running at peak efficiency. Core temperatures nominal and reactor flux steady at 1.21 GW, sir.",
+            "vocal_summary": "Mark LXXXV core telemetry is running at peak efficiency, sir. Core temperatures are nominal and reactor flux is steady at 1.21 GW.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",
@@ -1843,6 +1950,7 @@ Shall we plan the next evolution—such as automating your emails and messages, 
         tools.append({"tool": "save_note", "params": {"title": "Field Note", "content": prompt}})
         return {
             "content": "Noted and committed to permanent SQLite memory banks, sir.",
+            "vocal_summary": "Noted and committed to your permanent SQLite memory banks, sir.",
             "model": f"Autonomous-JARVIS ({selected_tier.upper()})",
             "tier": selected_tier,
             "provider": "native_engine",

@@ -156,7 +156,7 @@ async def run_business_scraper(req: ScraperRequest):
         max_results=req.limit or 10,
         deep_scrape=req.deep_scrape if req.deep_scrape is not None else True
     )
-    vocal = f"I have located {len(result.get('leads', []))} {req.category} businesses for zip code {req.zip_code}, sir. The information is now displayed on your screen."
+    vocal = f"I have located {len(result.get('leads', []))} verified {req.category} establishments in zip code {req.zip_code}, sir, with contact telemetry and web presence."
     result["vocal_summary"] = vocal
     return result
 
@@ -345,8 +345,8 @@ async def chat_endpoint(req: ChatRequest):
     # 4. Trigger Native macOS Vocal Speech (Daniel British voice)
     vocal = ai_result.get("vocal_summary")
     if not vocal:
-        first_line = ai_result["content"].split('\n')[0].replace('#', '').strip()
-        vocal = first_line or "Command processed, sir."
+        from llama_client import extract_conversational_speech
+        vocal = extract_conversational_speech(ai_result["content"], max_sentences=3)
     spoken_success = False
     if req.audio_enabled and not req.client_speaks:
         from tools_engine import speak_vocal_phrase
