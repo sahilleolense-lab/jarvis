@@ -726,17 +726,20 @@
             </button>
           </div>
 
-          <!-- Industry Quick Presets Bar -->
-          <div class="sm:col-span-12 flex flex-wrap items-center gap-1.5 pt-2 text-[11px] font-mono-tech border-t border-slate-800">
-            <span class="text-slate-400 text-[10px] uppercase font-bold">Presets:</span>
-            <button type="button" onclick="setIndustryPreset('hotels')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🏨 Hotels</button>
-            <button type="button" onclick="setIndustryPreset('tires')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🛞 Tires</button>
-            <button type="button" onclick="setIndustryPreset('cars')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🚗 Cars</button>
-            <button type="button" onclick="setIndustryPreset('restaurants')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🍽️ Dining</button>
-            <button type="button" onclick="setIndustryPreset('health')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🏥 Medical</button>
-            <button type="button" onclick="setIndustryPreset('services')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all">🛠️ Services</button>
-            <button type="button" onclick="setIndustryPreset('hotels, tires, cars')" class="px-2.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-slate-950 font-bold transition-all">✨ Hotels + Tires + Cars</button>
-            <button type="button" onclick="setIndustryPreset('all')" class="px-2.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-400 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 font-bold transition-all">🌐 All Sectors</button>
+          <!-- Flexible Category Selection & Entire Zip Code Action (No Rigid Presets) -->
+          <div class="sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] font-mono-tech border-t border-slate-800">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-slate-400 text-[10px] uppercase font-bold">Quick Sectors:</span>
+              <button type="button" onclick="setScraperCategory('architects')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all font-bold">📐 Architects</button>
+              <button type="button" onclick="setScraperCategory('pest control agencies')" class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-all font-bold">🐜 Pest Control</button>
+              <button type="button" onclick="setScraperCategory('architects, pest control agencies')" class="px-2.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-slate-950 transition-all font-bold">✨ Architects + Pest Control</button>
+              <button type="button" onclick="setScraperCategory('plumbers, electricians, hvac')" class="px-2 py-0.5 rounded bg-slate-950 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition-all">🛠️ Contractors</button>
+              <button type="button" onclick="setScraperCategory('dentists, medical clinics')" class="px-2 py-0.5 rounded bg-slate-950 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition-all">🏥 Medical</button>
+              <button type="button" onclick="setScraperCategory('real estate agencies')" class="px-2 py-0.5 rounded bg-slate-950 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition-all">🏢 Real Estate</button>
+            </div>
+            <button type="button" onclick="setScraperCategory('all')" class="px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-hud font-bold text-xs hover:opacity-90 shadow-[0_0_15px_rgba(16,185,129,0.4)] flex items-center gap-1.5 transition-all">
+              <span>🌐 SCRAPE ENTIRE ZIP CODE (ALL CATEGORIES)</span>
+            </button>
           </div>
         </form>
       </div>
@@ -747,61 +750,85 @@
           <div class="w-5 h-5 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin"></div>
           <div>
             <div id="scraper-status-title" class="font-hud text-xs text-emerald-300 font-bold tracking-wider">RADAR ACTIVE: SCANNING SECTOR...</div>
-            <div id="scraper-status-sub" class="text-[10px] font-mono-tech text-emerald-400/80">Geolocating zip code, generating Google Maps place links, parsing web domains...</div>
+            <div id="scraper-status-sub" class="text-[10px] font-mono-tech text-emerald-400/80">Geolocating zip code, generating Google Maps place links, extracting Instagram & Facebook profiles...</div>
           </div>
         </div>
         <span class="text-xs font-mono-tech text-emerald-300 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30">SCANNING</span>
       </div>
 
-      <!-- Leads Filter & Actions Toolbar -->
-      <div class="flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-        <div class="flex items-center gap-2 flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-slate-900/60 border border-emerald-500/20">
-          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          <input id="scraper-filter-input" oninput="filterLeads(this.value)" type="text" placeholder="Filter leads by name, category, zip code, phone, or email..." class="bg-transparent border-none text-slate-100 text-xs font-mono-tech placeholder-slate-500 w-full focus:outline-none">
+      <!-- Main Content Layout: Left Category Filter List + Right Results Table/Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 overflow-hidden">
+        
+        <!-- LEFT: Discovered Categories Filter List (as requested: 'filter it out as a list not tile drop down') -->
+        <div class="lg:col-span-3 flex flex-col gap-2 p-2.5 rounded-xl bg-slate-900/80 border border-emerald-500/30 overflow-hidden flex-shrink-0">
+          <div class="flex items-center justify-between pb-1.5 border-b border-emerald-500/20">
+            <span class="text-[11px] font-hud font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+              <span>📂 CATEGORIES</span>
+            </span>
+            <span id="category-filter-count" class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0</span>
+          </div>
+          <!-- Category Filter List (vertical scrollable list of categories) -->
+          <div id="category-filter-list" class="flex flex-col gap-1 overflow-y-auto pr-1 flex-1 text-xs font-mono-tech min-h-[140px]">
+            <button onclick="setIndustryFilter('ALL')" id="cat-btn-all" class="flex items-center justify-between p-2 rounded-lg bg-emerald-500 text-slate-950 font-bold transition-all text-left">
+              <span>🌐 All Categories</span>
+              <span id="cat-all-badge" class="px-1.5 py-0.2 rounded bg-slate-950/20 text-xs font-mono-tech">0</span>
+            </button>
+            <!-- Dynamic Category List Items Rendered Here -->
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button onclick="exportLeadsCSV()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500 hover:text-slate-950 font-hud text-xs font-bold transition-all" title="Download Leads as CSV">
-            <span>📥 DOWNLOAD CSV</span>
-          </button>
-          <button onclick="refreshLeads()" class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400 text-xs font-mono-tech transition-all" title="Refresh Leads from SQLite">
-            ↻ REFRESH
-          </button>
-          <button onclick="clearAllLeads()" class="px-2.5 py-1.5 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-slate-950 text-xs font-mono-tech transition-all" title="Clear All Leads">
-            🗑️ CLEAR
-          </button>
-        </div>
-      </div>
+        <!-- RIGHT: Results Workspace with Table / Card Toggle and Online Filter -->
+        <div class="lg:col-span-9 flex flex-col gap-2.5 min-h-0 overflow-hidden">
+          
+          <!-- Results Controls Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-slate-900/80 border border-emerald-500/30 text-xs font-mono-tech flex-shrink-0">
+            <!-- View Mode Switcher: List/Table vs Cards -->
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider mr-1">VIEW:</span>
+              <button type="button" onclick="setViewMode('list')" id="btn-view-list" class="px-2.5 py-1 rounded-lg text-xs font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)] flex items-center gap-1">
+                <span>📋 LIST / TABLE VIEW</span>
+              </button>
+              <button type="button" onclick="setViewMode('card')" id="btn-view-card" class="px-2.5 py-1 rounded-lg text-xs font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-emerald-300 flex items-center gap-1">
+                <span>🎴 CARDS VIEW</span>
+              </button>
+            </div>
 
-      <!-- Segregation View Dimension & Quick Filter Controls -->
-      <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-slate-900/60 border border-emerald-500/20 text-xs font-mono-tech flex-shrink-0">
-        <!-- View Segregation Mode -->
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider mr-1">SEGREGATE BY:</span>
-          <button type="button" onclick="setGroupingDimension('industry')" id="btn-group-industry" class="px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]">📂 INDUSTRY</button>
-          <button type="button" onclick="setGroupingDimension('employees')" id="btn-group-employees" class="px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-purple-300">👥 EMPLOYEES / SIZE</button>
-          <button type="button" onclick="setGroupingDimension('website')" id="btn-group-website" class="px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-cyan-300">🌐 WEBSITE STATUS</button>
+            <!-- Online / Website Presence Filter -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider mr-1">ONLINE FILTER:</span>
+              <button type="button" onclick="setWebsiteFilter('all')" id="btn-filter-web-all" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950 transition-all shadow-[0_0_10px_rgba(16,185,129,0.3)]">🌐 ALL (<span id="stat-all-count">0</span>)</button>
+              <button type="button" onclick="setWebsiteFilter('has_website')" id="btn-filter-web-has" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-950 text-cyan-400 border border-cyan-500/50 hover:bg-cyan-500 hover:text-slate-950 transition-all">🌐 HAS WEBSITE (<span id="stat-web-count">0</span>)</button>
+              <button type="button" onclick="setWebsiteFilter('no_website')" id="btn-filter-web-no" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-950 text-amber-400 border border-amber-500/50 hover:bg-amber-500 hover:text-slate-950 transition-all">⚠️ NO WEBSITE (<span id="stat-noweb-count">0</span>)</button>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-1.5">
+              <button onclick="exportLeadsCSV()" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500 hover:text-slate-950 font-hud text-[11px] font-bold transition-all" title="Download Leads as CSV">
+                <span>📥 CSV</span>
+              </button>
+              <button onclick="refreshLeads()" class="px-2 py-1 rounded-lg bg-slate-900 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400 text-xs font-mono-tech transition-all" title="Refresh Leads from SQLite">
+                ↻
+              </button>
+              <button onclick="clearAllLeads()" class="px-2 py-1 rounded-lg bg-red-950/40 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-slate-950 text-xs font-mono-tech transition-all" title="Clear All Leads">
+                🗑️
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Text Search Filter -->
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900/60 border border-emerald-500/20 flex-shrink-0 text-xs font-mono-tech">
+            <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="scraper-filter-input" oninput="filterLeads(this.value)" type="text" placeholder="Filter current view by name, address, phone, or email..." class="bg-transparent border-none text-slate-100 placeholder-slate-500 w-full focus:outline-none text-xs">
+          </div>
+
+          <!-- Leads View Container (Table or Cards) -->
+          <div id="leads-container" class="space-y-3 overflow-y-auto pr-1 flex-1 min-h-[220px]">
+            <div class="text-center py-12 text-slate-500 text-xs font-mono-tech animate-pulse">
+              No business leads loaded yet. Enter a category and zip code above and click LAUNCH.
+            </div>
+          </div>
         </div>
 
-        <!-- Quick Website Status Filter -->
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider mr-1">ONLINE FILTER:</span>
-          <button type="button" onclick="setWebsiteFilter('all')" id="btn-filter-web-all" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950 transition-all shadow-[0_0_10px_rgba(16,185,129,0.3)]">🌐 ALL (<span id="stat-all-count">0</span>)</button>
-          <button type="button" onclick="setWebsiteFilter('has_website')" id="btn-filter-web-has" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-950 text-cyan-400 border border-cyan-500/50 hover:bg-cyan-500 hover:text-slate-950 transition-all">🌐 HAS WEBSITE (<span id="stat-web-count">0</span>)</button>
-          <button type="button" onclick="setWebsiteFilter('no_website')" id="btn-filter-web-no" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-950 text-amber-400 border border-amber-500/50 hover:bg-amber-500 hover:text-slate-950 transition-all">⚠️ NO WEBSITE (<span id="stat-noweb-count">0</span>)</button>
-        </div>
-      </div>
-
-      <!-- Dynamic Filter Tabs Bar -->
-      <div id="industry-tabs-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-mono-tech flex-shrink-0">
-        <!-- Rendered dynamically -->
-      </div>
-
-      <!-- Scrollable Leads Container -->
-      <div id="leads-container" class="space-y-3 overflow-y-auto pr-1 flex-1 min-h-[220px]">
-        <div class="text-center py-12 text-slate-500 text-xs font-mono-tech animate-pulse">
-          No business leads loaded yet. Enter a category and zip code above and click LAUNCH.
-        </div>
       </div>
 
       <!-- Footer Info -->
@@ -1818,6 +1845,35 @@
       }
     }
 
+    let currentViewMode = 'list'; // 'list' or 'card'
+    let activeIndustryFilter = 'ALL';
+    let activeWebsiteFilter = 'all'; // 'all', 'has_website', 'no_website'
+
+    function setViewMode(mode) {
+      playBeep(720, 0.05);
+      currentViewMode = mode;
+      const btnList = document.getElementById('btn-view-list');
+      const btnCard = document.getElementById('btn-view-card');
+      if (btnList && btnCard) {
+        if (mode === 'list') {
+          btnList.className = "px-2.5 py-1 rounded-lg text-xs font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)] flex items-center gap-1";
+          btnCard.className = "px-2.5 py-1 rounded-lg text-xs font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-emerald-300 flex items-center gap-1";
+        } else {
+          btnCard.className = "px-2.5 py-1 rounded-lg text-xs font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)] flex items-center gap-1";
+          btnList.className = "px-2.5 py-1 rounded-lg text-xs font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-emerald-300 flex items-center gap-1";
+        }
+      }
+      renderLeads(cachedLeads);
+    }
+
+    function setScraperCategory(cat) {
+      playBeep(700, 0.05);
+      const input = document.getElementById('scraper-input-category');
+      if (!input) return;
+      input.value = cat;
+      input.focus();
+    }
+
     async function fetchLeads() {
       try {
         const res = await fetch(`${API_BASE}/api/leads?limit=100`);
@@ -1825,7 +1881,7 @@
           const data = await res.json();
           cachedLeads = data.leads || [];
           updateLeadsBadge(cachedLeads.length);
-          renderIndustryTabs(cachedLeads);
+          renderCategoryList(cachedLeads);
           renderLeads(cachedLeads);
         }
       } catch (err) {
@@ -1849,36 +1905,6 @@
       if (statWeb) statWeb.textContent = webCount;
       const statNoWeb = document.getElementById('stat-noweb-count');
       if (statNoWeb) statNoWeb.textContent = noWebCount;
-    }
-
-    let activeGroupingDimension = 'industry'; // 'industry', 'employees', 'website'
-    let activeWebsiteFilter = 'all'; // 'all', 'has_website', 'no_website'
-
-    function setGroupingDimension(dim) {
-      playBeep(720, 0.05);
-      activeGroupingDimension = dim;
-      activeIndustryFilter = 'ALL';
-
-      const btnInd = document.getElementById('btn-group-industry');
-      const btnEmp = document.getElementById('btn-group-employees');
-      const btnWeb = document.getElementById('btn-group-website');
-
-      [btnInd, btnEmp, btnWeb].forEach(b => {
-        if (b) {
-          b.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-slate-800 text-slate-300 hover:text-emerald-300";
-        }
-      });
-
-      if (dim === 'industry' && btnInd) {
-        btnInd.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]";
-      } else if (dim === 'employees' && btnEmp) {
-        btnEmp.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-purple-500 text-slate-950 shadow-[0_0_10px_rgba(168,85,247,0.3)]";
-      } else if (dim === 'website' && btnWeb) {
-        btnWeb.className = "px-2.5 py-0.5 rounded text-[11px] font-hud font-bold transition-all bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.3)]";
-      }
-
-      renderIndustryTabs(cachedLeads);
-      renderLeads(cachedLeads);
     }
 
     function setWebsiteFilter(mode) {
@@ -1907,53 +1933,150 @@
     function setIndustryFilter(filterKey) {
       playBeep(750, 0.04);
       activeIndustryFilter = filterKey;
-      renderIndustryTabs(cachedLeads);
+      renderCategoryList(cachedLeads);
       renderLeads(cachedLeads);
     }
 
-    function renderIndustryTabs(leads) {
-      const tabsBar = document.getElementById('industry-tabs-bar');
-      if (!tabsBar) return;
+    function renderCategoryList(leads) {
+      const listEl = document.getElementById('category-filter-list');
+      const countBadge = document.getElementById('category-filter-count');
+      const catAllBadge = document.getElementById('cat-all-badge');
+      if (!listEl) return;
       if (!leads || leads.length === 0) {
-        tabsBar.innerHTML = '';
+        listEl.innerHTML = `<div class="text-slate-500 text-[11px] p-2 text-center">No categories discovered yet.</div>`;
+        if (countBadge) countBadge.textContent = '0';
         return;
       }
 
-      // Group counts dynamically based on activeGroupingDimension
-      const counts = {};
+      const catCounts = {};
+      const catIcons = {};
       leads.forEach(l => {
-        let key = 'General';
-        if (activeGroupingDimension === 'industry') {
-          key = (l.industry || l.category || 'General').trim();
-        } else if (activeGroupingDimension === 'employees') {
-          key = (l.employee_range || 'Undisclosed').trim();
-        } else if (activeGroupingDimension === 'website') {
-          const hasWeb = Boolean(l.has_website || (l.website && l.website.startsWith('http')));
-          key = hasWeb ? 'Has Website (Online)' : 'No Website (Prospect)';
-        }
-        counts[key] = (counts[key] || 0) + 1;
+        const rawCat = (l.industry || l.category || 'General').trim();
+        const cat = rawCat.charAt(0).toUpperCase() + rawCat.slice(1);
+        catCounts[cat] = (catCounts[cat] || 0) + 1;
+        if (l.industry_icon) catIcons[cat] = l.industry_icon;
+        else if (cat.toLowerCase().includes('architect')) catIcons[cat] = '📐';
+        else if (cat.toLowerCase().includes('pest')) catIcons[cat] = '🐜';
+        else if (cat.toLowerCase().includes('plumb') || cat.toLowerCase().includes('contract')) catIcons[cat] = '🛠️';
+        else if (cat.toLowerCase().includes('dentist') || cat.toLowerCase().includes('medic')) catIcons[cat] = '🏥';
+        else if (cat.toLowerCase().includes('real estate')) catIcons[cat] = '🏢';
+        else if (cat.toLowerCase().includes('restaur') || cat.toLowerCase().includes('food')) catIcons[cat] = '🍽️';
+        else catIcons[cat] = '📍';
       });
 
-      const total = leads.length;
-      let tabsHtml = `
-        <button type="button" onclick="setIndustryFilter('ALL')" class="px-2.5 py-1 rounded-full text-xs font-mono-tech transition-all flex items-center gap-1.5 ${activeIndustryFilter === 'ALL' ? 'bg-emerald-500 text-slate-950 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]' : 'bg-slate-900 text-slate-400 border border-slate-700 hover:border-emerald-500/50 hover:text-emerald-300'}">
-          <span>🌐 ALL</span>
-          <span class="px-1.5 py-0.2 rounded-full ${activeIndustryFilter === 'ALL' ? 'bg-slate-950/30 text-slate-950' : 'bg-slate-800 text-slate-300'} text-[10px] font-bold">${total}</span>
+      const uniqueCats = Object.keys(catCounts);
+      if (countBadge) countBadge.textContent = uniqueCats.length;
+      if (catAllBadge) catAllBadge.textContent = leads.length;
+
+      const isAllSelected = activeIndustryFilter === 'ALL';
+      let html = `
+        <button type="button" onclick="setIndustryFilter('ALL')" id="cat-btn-all" class="flex items-center justify-between p-2 rounded-lg text-xs font-bold transition-all text-left ${isAllSelected ? 'bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-slate-950/70 text-slate-300 border border-slate-800 hover:border-emerald-500/50 hover:text-emerald-300'}">
+          <span class="flex items-center gap-1.5">🌐 All Categories</span>
+          <span class="px-1.5 py-0.2 rounded ${isAllSelected ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-emerald-400 border border-emerald-500/30'} text-[10px] font-mono-tech">${leads.length}</span>
         </button>
       `;
 
-      Object.entries(counts).forEach(([key, count]) => {
-        const isSelected = activeIndustryFilter.toLowerCase() === key.toLowerCase();
-        const safeKey = key.replace(/'/g, "\\'");
-        tabsHtml += `
-          <button type="button" onclick="setIndustryFilter('${safeKey}')" class="px-2.5 py-1 rounded-full text-xs font-mono-tech transition-all flex items-center gap-1.5 ${isSelected ? 'bg-emerald-500 text-slate-950 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]' : 'bg-slate-900 text-slate-400 border border-slate-700 hover:border-emerald-500/50 hover:text-emerald-300'}">
-            <span>${key}</span>
-            <span class="px-1.5 py-0.2 rounded-full ${isSelected ? 'bg-slate-950/30 text-slate-950' : 'bg-slate-800 text-slate-300'} text-[10px] font-bold">${count}</span>
+      uniqueCats.forEach(cat => {
+        const count = catCounts[cat];
+        const icon = catIcons[cat] || '📍';
+        const isSelected = activeIndustryFilter.toLowerCase() === cat.toLowerCase();
+        const safeCat = cat.replace(/'/g, "\\'");
+        html += `
+          <button type="button" onclick="setIndustryFilter('${safeCat}')" class="flex items-center justify-between p-2 rounded-lg text-xs font-bold transition-all text-left ${isSelected ? 'bg-emerald-500 text-slate-950 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-slate-950/70 text-slate-300 border border-slate-800 hover:border-emerald-500/50 hover:text-emerald-300'}">
+            <span class="flex items-center gap-1.5 truncate"><span class="text-sm flex-shrink-0">${icon}</span> <span class="truncate">${cat}</span></span>
+            <span class="px-1.5 py-0.2 rounded ${isSelected ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-300'} text-[10px] font-mono-tech flex-shrink-0 ml-1">${count}</span>
           </button>
         `;
       });
 
-      tabsBar.innerHTML = tabsHtml;
+      listEl.innerHTML = html;
+    }
+
+    function renderLeadTableRow(l) {
+      const name = l.name || 'Unknown Business';
+      const cat = l.category || l.industry || 'General';
+      const address = l.address || `${l.zip_code || 'Local Sector'}`;
+      const phone = l.phone || 'N/A';
+      const website = l.website || '';
+      const hasWebsite = Boolean(l.has_website || (website && website.startsWith('http')));
+      const mapsUrl = l.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ' ' + (l.zip_code || ''))}`;
+      const emails = l.emails || [];
+      const socials = l.socials || {};
+      const icon = l.industry_icon || '📍';
+
+      // Social badges
+      let socialsHtml = '';
+      if (socials.instagram) {
+        socialsHtml += `<a href="${socials.instagram}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-pink-950/80 border border-pink-500/60 text-pink-300 hover:bg-pink-500 hover:text-slate-950 font-bold text-[10px] transition-all mr-1" title="Instagram Profile">📸 IG</a>`;
+      }
+      if (socials.facebook) {
+        socialsHtml += `<a href="${socials.facebook}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-950/80 border border-blue-500/60 text-blue-300 hover:bg-blue-500 hover:text-slate-950 font-bold text-[10px] transition-all mr-1" title="Facebook Page">📘 FB</a>`;
+      }
+      if (socials.linkedin) {
+        socialsHtml += `<a href="${socials.linkedin}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-950/80 border border-sky-500/60 text-sky-300 hover:bg-sky-500 hover:text-slate-950 text-[10px] transition-all mr-1" title="LinkedIn Company">💼 LI</a>`;
+      }
+      if (socials.x || socials.twitter) {
+        const xUrl = socials.x || socials.twitter;
+        socialsHtml += `<a href="${xUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-slate-300 hover:bg-slate-300 hover:text-slate-950 text-[10px] transition-all" title="X / Twitter">𝕏</a>`;
+      }
+      if (!socialsHtml) {
+        socialsHtml = '<span class="text-slate-600 text-[10px]">-</span>';
+      }
+
+      // Web status badge
+      const webStatusBadge = hasWebsite 
+        ? `<span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-400 text-cyan-200 text-[10px] font-bold whitespace-nowrap">🌐 ACTIVE</span>`
+        : `<span class="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-400 text-amber-300 text-[10px] font-bold whitespace-nowrap animate-pulse">⚠️ NO WEB</span>`;
+
+      // Clean website domain
+      let websiteHtml = '<span class="text-amber-400/80 text-[11px] italic whitespace-nowrap">None (Prospect)</span>';
+      if (website) {
+        const cleanDomain = website.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+        websiteHtml = `<a href="${website}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline font-bold truncate block max-w-[140px]" title="${website}">🌐 ${cleanDomain} ↗</a>`;
+      }
+
+      // Phone HTML
+      let phoneHtml = '<span class="text-slate-500 text-[11px]">On Maps</span>';
+      if (phone && phone !== 'N/A' && phone !== 'Available via Maps') {
+        phoneHtml = `<a href="tel:${phone}" class="text-emerald-400 hover:underline font-bold whitespace-nowrap">📞 ${phone}</a>`;
+      }
+
+      // Email HTML
+      let emailHtml = '<span class="text-slate-600 text-[10px]">-</span>';
+      if (emails && emails.length > 0) {
+        emailHtml = `<a href="mailto:${emails[0]}" class="text-emerald-300 hover:underline truncate block max-w-[130px]" title="${emails[0]}">✉️ ${emails[0]}</a>`;
+      }
+
+      return `
+        <tr class="hover:bg-slate-900/80 transition-colors border-b border-slate-800/60 text-xs">
+          <td class="p-2.5">
+            <div class="font-bold text-slate-100 flex items-center gap-1.5">
+              <span>${name}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate max-w-[220px]">📍 ${address}</div>
+          </td>
+          <td class="p-2.5">
+            <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-300 text-[10px] whitespace-nowrap inline-flex items-center gap-1">
+              <span>${icon}</span> <span>${cat}</span>
+            </span>
+          </td>
+          <td class="p-2.5">${webStatusBadge}</td>
+          <td class="p-2.5">${phoneHtml}</td>
+          <td class="p-2.5">${websiteHtml}</td>
+          <td class="p-2.5">${socialsHtml}</td>
+          <td class="p-2.5">${emailHtml}</td>
+          <td class="p-2.5 text-center whitespace-nowrap">
+            <div class="flex items-center justify-center gap-1">
+              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 text-[10px] font-bold transition-all" title="View on Google Maps">
+                🗺️ Maps
+              </a>
+              <button onclick="deleteLead(${l.id})" class="text-slate-500 hover:text-red-400 px-1.5 py-0.5 text-xs font-mono-tech transition-colors" title="Purge Record">
+                ✕
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
     }
 
     function renderLeadCard(l) {
@@ -1973,34 +2096,55 @@
       let emailsHtml = '';
       if (emails.length > 0) {
         emailsHtml = emails.map(em => `
-          <a href="mailto:${em}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-slate-950 text-xs font-mono-tech font-bold transition-all shadow-[0_0_10px_rgba(16,185,129,0.3)]" title="Click to Send Direct Email">
+          <a href="mailto:${em}" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-slate-950 text-xs font-mono-tech font-bold transition-all" title="Click to Send Direct Email">
             <span>✉️</span> ${em}
           </a>
         `).join('');
       } else {
         emailsHtml = hasWebsite 
-          ? '<span class="px-2.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[11px] font-mono-tech">✉️ Email: Not listed online (Inquire via site/phone)</span>'
-          : '<span class="px-2.5 py-0.5 rounded bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[11px] font-mono-tech font-bold">⚠️ No Website / Direct phone outreach needed</span>';
+          ? '<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[11px] font-mono-tech">✉️ Email: Not listed online</span>'
+          : '<span class="px-2 py-0.5 rounded bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[11px] font-mono-tech font-bold">⚠️ Direct phone outreach needed</span>';
       }
 
-      // Socials badges HTML
+      // Socials badges HTML (with official branding for Instagram & Facebook)
       let socialsHtml = '';
-      const socialKeys = Object.keys(socials);
-      if (socialKeys.length > 0) {
-        socialsHtml = socialKeys.map(k => `
-          <a href="${socials[k]}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-400 hover:text-emerald-300 text-[10px] font-mono-tech transition-all">
-            ${k.toUpperCase()} ↗
+      if (socials.instagram) {
+        socialsHtml += `
+          <a href="${socials.instagram}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-pink-950/90 border border-pink-500 text-pink-300 hover:bg-pink-500 hover:text-slate-950 font-bold text-[10px] font-mono-tech transition-all flex items-center gap-1 shadow-sm" title="Instagram Profile">
+            📸 INSTAGRAM ↗
           </a>
-        `).join('');
+        `;
+      }
+      if (socials.facebook) {
+        socialsHtml += `
+          <a href="${socials.facebook}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-blue-950/90 border border-blue-500 text-blue-300 hover:bg-blue-500 hover:text-slate-950 font-bold text-[10px] font-mono-tech transition-all flex items-center gap-1 shadow-sm" title="Facebook Page">
+            📘 FACEBOOK ↗
+          </a>
+        `;
+      }
+      if (socials.linkedin) {
+        socialsHtml += `
+          <a href="${socials.linkedin}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-sky-950/90 border border-sky-500 text-sky-300 hover:bg-sky-500 hover:text-slate-950 text-[10px] font-mono-tech transition-all flex items-center gap-1" title="LinkedIn">
+            💼 LINKEDIN ↗
+          </a>
+        `;
+      }
+      if (socials.x || socials.twitter) {
+        const xUrl = socials.x || socials.twitter;
+        socialsHtml += `
+          <a href="${xUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-slate-200 hover:bg-slate-200 hover:text-slate-950 text-[10px] font-mono-tech transition-all flex items-center gap-1" title="X / Twitter">
+            𝕏 TWITTER ↗
+          </a>
+        `;
       }
 
       // Website Presence Badge
       const webBadgeHtml = hasWebsite 
-        ? `<span class="px-2.5 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-400/70 text-[11px] font-mono-tech font-bold flex items-center gap-1">🌐 WEBSITE ACTIVE</span>`
-        : `<span class="px-2.5 py-0.5 rounded bg-amber-950/90 text-amber-200 border border-amber-400/80 text-[11px] font-mono-tech font-bold flex items-center gap-1 animate-pulse">⚠️ NO WEBSITE (OUTREACH PROSPECT)</span>`;
+        ? `<span class="px-2 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-400 text-[10px] font-mono-tech font-bold flex items-center gap-1">🌐 WEBSITE ACTIVE</span>`
+        : `<span class="px-2 py-0.5 rounded bg-amber-950/90 text-amber-200 border border-amber-400 text-[10px] font-mono-tech font-bold flex items-center gap-1 animate-pulse">⚠️ NO WEBSITE (OUTREACH PROSPECT)</span>`;
 
       // Employee Headcount Badge
-      const empBadgeHtml = `<span class="px-2.5 py-0.5 rounded bg-purple-950/90 text-purple-200 border border-purple-400/70 text-[11px] font-mono-tech font-bold flex items-center gap-1 shadow-[0_0_8px_rgba(168,85,247,0.25)]">👥 ${employeeCount}</span>`;
+      const empBadgeHtml = `<span class="px-2 py-0.5 rounded bg-purple-950/90 text-purple-200 border border-purple-400/70 text-[10px] font-mono-tech font-bold flex items-center gap-1">👥 ${employeeCount}</span>`;
 
       return `
         <div class="p-3.5 rounded-xl bg-slate-900/70 border ${hasWebsite ? 'border-emerald-500/30 hover:border-emerald-400/80' : 'border-amber-500/40 hover:border-amber-400/90 bg-amber-950/10'} flex flex-col gap-2.5 transition-all shadow-sm hover:shadow-[0_0_15px_rgba(16,185,129,0.15)]">
@@ -2038,7 +2182,7 @@
             </div>
             <div class="flex items-center gap-2 truncate">
               <span class="text-slate-500">WEBSITE:</span>
-              ${website ? `<a href="${website}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline truncate" title="${website}">🌐 ${website.replace(/^https?:\/\/(www\.)?/, '')} ↗</a>` : '<span class="text-amber-400 font-bold">⚠️ None (Needs Web Development)</span>'}
+              ${website ? `<a href="${website}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline truncate font-bold" title="${website}">🌐 ${website.replace(/^https?:\/\/(www\.)?/, '')} ↗</a>` : '<span class="text-amber-400 font-bold">⚠️ None (Needs Web Development)</span>'}
             </div>
             <div class="flex items-center gap-2 truncate">
               <span class="text-slate-500">EMPLOYEES:</span>
@@ -2053,8 +2197,8 @@
               ${emailsHtml}
             </div>
 
-            ${socialKeys.length > 0 ? `
-              <div class="flex items-center gap-1.5">
+            ${socialsHtml ? `
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-[10px] font-mono-tech text-slate-500 uppercase tracking-wider mr-1">SOCIAL:</span>
                 ${socialsHtml}
               </div>
@@ -2091,47 +2235,54 @@
         filtered = filtered.filter(l => !Boolean(l.has_website || (l.website && l.website.startsWith('http'))));
       }
 
-      // 2. Filter by Active Tab
+      // 2. Filter by Category List Selection (as requested: filter it out as a list!)
       if (activeIndustryFilter !== 'ALL') {
         filtered = filtered.filter(l => {
-          if (activeGroupingDimension === 'industry') {
-            return (l.industry || l.category || 'General').toLowerCase() === activeIndustryFilter.toLowerCase();
-          } else if (activeGroupingDimension === 'employees') {
-            return (l.employee_range || '1-10').toLowerCase() === activeIndustryFilter.toLowerCase();
-          } else if (activeGroupingDimension === 'website') {
-            const hasWeb = Boolean(l.has_website || (l.website && l.website.startsWith('http')));
-            return activeIndustryFilter.toLowerCase().includes('has website') ? hasWeb : !hasWeb;
-          }
-          return true;
+          const cat = (l.industry || l.category || 'General').toLowerCase().trim();
+          return cat === activeIndustryFilter.toLowerCase().trim();
         });
       }
 
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="text-center py-12 text-slate-500 text-xs font-mono-tech">
-            No business leads match your selected filters (Group: <strong>${activeGroupingDimension}</strong>, Tab: <strong>${activeIndustryFilter}</strong>, Online: <strong>${activeWebsiteFilter}</strong>).
+            No business leads match your selected category <strong>${activeIndustryFilter}</strong> (Online: <strong>${activeWebsiteFilter}</strong>).
           </div>
         `;
         return;
       }
 
-      // 3. Group by activeGroupingDimension
+      // 3. Render in List / Table View vs Card View
+      if (currentViewMode === 'list') {
+        container.innerHTML = `
+          <div class="overflow-x-auto rounded-xl border border-emerald-500/30 bg-slate-950/70 shadow-lg">
+            <table class="w-full text-left text-xs font-mono-tech border-collapse">
+              <thead>
+                <tr class="border-b border-emerald-500/40 bg-slate-900/90 text-[11px] text-emerald-400 uppercase font-hud tracking-wider">
+                  <th class="p-2.5">Business Name & Address</th>
+                  <th class="p-2.5">Category</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5">Phone</th>
+                  <th class="p-2.5">Official Website</th>
+                  <th class="p-2.5">Socials (FB & IG)</th>
+                  <th class="p-2.5">Email</th>
+                  <th class="p-2.5 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80">
+                ${filtered.map(renderLeadTableRow).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      // 4. Cards View (Grouped or Direct)
       const groups = {};
       filtered.forEach(l => {
-        let groupTitle = 'General';
-        let groupIcon = '📂';
-        if (activeGroupingDimension === 'industry') {
-          groupTitle = (l.industry || l.category || 'General');
-          groupIcon = l.industry_icon || '📍';
-        } else if (activeGroupingDimension === 'employees') {
-          groupTitle = `${l.employee_range || '1-10'} Employees`;
-          groupIcon = '👥';
-        } else if (activeGroupingDimension === 'website') {
-          const hasWeb = Boolean(l.has_website || (l.website && l.website.startsWith('http')));
-          groupTitle = hasWeb ? 'Verified Active Websites' : 'No Website Detected (High-Value Outreach)';
-          groupIcon = hasWeb ? '🌐' : '⚠️';
-        }
-
+        let groupTitle = (l.industry || l.category || 'General').trim();
+        let groupIcon = l.industry_icon || '📍';
         if (!groups[groupTitle]) {
           groups[groupTitle] = { icon: groupIcon, leads: [] };
         }
@@ -2148,7 +2299,7 @@
         const noWebItems = items.filter(i => !Boolean(i.has_website || (i.website && i.website.startsWith('http'))));
 
         let subBlocksHtml = '';
-        if (activeGroupingDimension !== 'website' && activeWebsiteFilter === 'all' && webItems.length > 0 && noWebItems.length > 0) {
+        if (activeWebsiteFilter === 'all' && webItems.length > 0 && noWebItems.length > 0) {
           subBlocksHtml = `
             <div class="mb-4">
               <div class="flex items-center gap-2 mb-2 pb-1 border-b border-cyan-500/40">

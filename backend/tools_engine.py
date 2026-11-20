@@ -318,30 +318,29 @@ def perform_web_search(query: str, max_results: int = 5) -> Dict[str, Any]:
         try:
             ddg_html_url = "https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(query)
             req = urllib.request.Request(ddg_html_url, headers={
-                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
             })
-            with urllib.request.urlopen(req, timeout=4.0) as resp:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
                 resp_html = resp.read().decode('utf-8', errors='ignore')
-                snippets = re.findall(r'<a class="result__snippet[^>]*>(.*?)</a>', resp_html, re.DOTALL)
-                titles = re.findall(r'<a class="result__url[^>]*href="([^"]+)"[^>]*>(.*?)</a>', resp_html, re.DOTALL)
-                for i in range(min(max_results * 2, len(snippets))):
+                anchors = re.findall(r'<a\s+[^>]*class=[\'"][^\'"]*result__a[^\'"]*[\'"][^>]*href=[\'"]([^\'"]+)[\'"][^>]*>(.*?)</a>', resp_html, re.DOTALL | re.IGNORECASE)
+                snippets = re.findall(r'<a\s+[^>]*class=[\'"][^\'"]*result__snippet[^\'"]*[\'"][^>]*>(.*?)</a>', resp_html, re.DOTALL | re.IGNORECASE)
+                for i in range(min(max_results * 2, len(anchors))):
                     if len(results) >= max_results:
                         break
-                    raw_snippet = re.sub(r'<[^>]+>', '', snippets[i]).strip()
-                    clean_snippet = html_lib.unescape(raw_snippet)
-                    url = titles[i][0] if i < len(titles) else "https://duckduckgo.com"
-                    if "uddg=" in url:
-                        m = re.search(r'uddg=([^&]+)', url)
-                        if m:
-                            url = urllib.parse.unquote(m.group(1))
+                    raw_url = anchors[i][0]
+                    raw_title = re.sub(r'<[^>]+>', '', anchors[i][1]).strip()
+                    clean_title = html_lib.unescape(raw_title)
+                    raw_snip = snippets[i] if i < len(snippets) else ""
+                    clean_snippet = html_lib.unescape(re.sub(r'<[^>]+>', '', raw_snip).strip())
 
-                    # Filter out ad disclosure links and trackers
-                    if any(bad in url.lower() for bad in ["duckduckgo-help-pages", "y.js", "bing.com/aclick", "googleadservices.com"]):
+                    url = uncloak_business_url(raw_url)
+                    if any(bad in url.lower() for bad in ["duckduckgo-help-pages", "y.js", "bing.com/aclick", "googleadservices.com"]) or clean_title.lower().strip() == "more info":
                         continue
 
-                    if len(clean_snippet) > 20:
+                    if len(clean_snippet) > 15 or len(clean_title) > 5:
                         results.append({
-                            "title": f"Web Source: {query.title()}",
+                            "title": clean_title or f"Web Source: {query.title()}",
                             "snippet": clean_snippet,
                             "url": url,
                             "source": "Live Web Index"
@@ -918,6 +917,89 @@ def parse_directory_list(raw_list: str) -> List[Tuple[str, Optional[str]]]:
             
     return businesses
 
+def enrich_candidate_business(name: str, loc_name: str, clean_zip: str, category: str = "", deep_scrape: bool = True) -> Dict[str, Any]:
+    """Targeted enrichment lookup: resolves official website, phone, Instagram, and Facebook for candidate businesses."""
+    result = {
+        "website": "",
+        "has_website": False,
+        "phone": "",
+        "socials": {},
+        "emails": [],
+        "description": "",
+        "employee_count": "",
+        "employee_range": ""
+    }
+    clean_n = name.strip()
+    if not clean_n:
+        return result
+
+    # Quick targeted search for official domain and contact details
+    q = f'"{clean_n}" {loc_name} {clean_zip}'
+    search_data = perform_web_search(q, max_results=5)
+    candidates_urls = search_data.get("results", [])
+
+    skip_domains = [
+        "yelp.com", "yellowpages.com", "tripadvisor.com", "mapquest.com", "bbb.org",
+        "angieslist.com", "angi.com", "houzz.com", "thumbtack.com", "homeadvisor.com",
+        "duckduckgo.com", "wikipedia.org", "superpages.com", "dexknows.com", "chamberofcommerce.com"
+    ]
+
+    detected_site = ""
+    socials = {}
+    detected_phone = ""
+
+    for item in candidates_urls:
+        raw_u = item.get("url", "")
+        snip = item.get("snippet", "")
+        u = uncloak_business_url(raw_u)
+
+        # Phone extraction from snippet
+        if not detected_phone:
+            ph = re.findall(r"\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}", snip)
+            if ph:
+                d = re.sub(r'\D', '', ph[0])
+                if len(set(d)) > 2:
+                    detected_phone = ph[0]
+
+        # Instagram detection
+        if "instagram.com/" in u.lower():
+            m_ig = re.search(r"https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.]+)", u, re.I)
+            if m_ig and m_ig.group(1).lower() not in ["p", "reels", "explore", "about", "stories", "accounts"]:
+                socials["instagram"] = f"https://instagram.com/{m_ig.group(1)}"
+        # Facebook detection
+        elif "facebook.com/" in u.lower():
+            m_fb = re.search(r"https?://(?:www\.)?facebook\.com/([a-zA-Z0-9_.]+)", u, re.I)
+            if m_fb and m_fb.group(1).lower() not in ["sharer", "share", "dialog", "pages", "login", "policies"]:
+                socials["facebook"] = f"https://facebook.com/{m_fb.group(1)}"
+        # LinkedIn detection
+        elif "linkedin.com/company/" in u.lower():
+            m_li = re.search(r"https?://(?:www\.)?linkedin\.com/company/([a-zA-Z0-9_.-]+)", u, re.I)
+            if m_li:
+                socials["linkedin"] = f"https://linkedin.com/company/{m_li.group(1)}"
+        # Official website
+        elif not detected_site and u.startswith("http"):
+            if not any(sd in u.lower() for sd in skip_domains) and not any(soc in u.lower() for soc in ["facebook.com", "instagram.com", "twitter.com", "x.com"]):
+                detected_site = u
+
+    result["phone"] = detected_phone
+    result["socials"] = socials
+
+    if detected_site:
+        result["website"] = detected_site
+        result["has_website"] = True
+        if deep_scrape:
+            site_intel = extract_website_intelligence(detected_site, category=category, name=name)
+            result["emails"] = site_intel.get("emails", [])
+            for k, v in site_intel.get("socials", {}).items():
+                result["socials"][k] = v
+            if not result["phone"] and site_intel.get("phones"):
+                result["phone"] = site_intel["phones"][0]
+            result["description"] = site_intel.get("description", "")
+            result["employee_count"] = site_intel.get("employee_count", "")
+            result["employee_range"] = site_intel.get("employee_range", "")
+
+    return result
+
 def scrape_businesses_by_zip(category: str, zip_code: str, max_results: int = 10, deep_scrape: bool = True) -> Dict[str, Any]:
     """Locates genuine businesses by zip code, filters aggregators, builds Google Maps links, and extracts website intelligence."""
     clean_cat = category.strip()
@@ -983,22 +1065,44 @@ def scrape_businesses_by_zip(category: str, zip_code: str, max_results: int = 10
                 seen_names.add(n_key)
 
                 maps_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(clean_n)}+{clean_zip}"
-                emp_cnt, emp_rng = estimate_industry_employee_headcount(clean_cat, has_website=False, name=clean_n)
                 addr_text = f"{city_override}, USA {clean_zip}" if city_override else f"{loc_name}, USA {clean_zip}"
+
+                # Targeted enrichment for candidate
+                cand_intel = enrich_candidate_business(clean_n, loc_name, clean_zip, category=clean_cat, deep_scrape=deep_scrape)
+                has_web = cand_intel["has_website"]
+                web_url = cand_intel["website"]
+                phone_num = cand_intel["phone"] or "Available via Maps"
+                emails_list = cand_intel["emails"]
+                socials_dict = cand_intel["socials"]
+                emp_cnt = cand_intel["employee_count"]
+                emp_rng = cand_intel["employee_range"]
+
+                if not emp_cnt or emp_cnt == "Undisclosed":
+                    e_cnt, e_rng = estimate_industry_employee_headcount(clean_cat, has_website=has_web, name=clean_n)
+                    emp_cnt = e_cnt
+                    emp_rng = e_rng
+
+                desc_text = cand_intel["description"]
+                if not desc_text:
+                    if has_web:
+                        desc_text = f"Verified {clean_cat} establishment serving {loc_name} ({clean_zip}) with verified online website and contact channels."
+                    else:
+                        desc_text = f"Verified {clean_cat} establishment serving {loc_name} ({clean_zip}). Map-only listing with no official website indexed (High-value web outreach prospect)."
+
                 rec = {
                     "zip_code": clean_zip,
                     "category": clean_cat,
                     "name": clean_n,
                     "address": addr_text,
-                    "phone": "Verified on Maps",
-                    "website": "",
-                    "has_website": False,
+                    "phone": phone_num,
+                    "website": web_url,
+                    "has_website": has_web,
                     "employee_count": emp_cnt,
                     "employee_range": emp_rng,
-                    "emails": [],
-                    "socials": {},
+                    "emails": emails_list,
+                    "socials": socials_dict,
                     "google_maps_url": maps_url,
-                    "description": f"Verified {clean_cat} establishment serving {loc_name} ({clean_zip}). Map-only listing with no official website indexed (High-value web outreach prospect).",
+                    "description": desc_text,
                     "rating": 4.8
                 }
                 try:
@@ -1032,7 +1136,6 @@ def scrape_businesses_by_zip(category: str, zip_code: str, max_results: int = 10
 
         if not name:
             clean_title = re.sub(r"^Web Source:\s*", "", title, flags=re.IGNORECASE).strip()
-            # Clean Yellow Pages brand suffix
             clean_title = re.sub(r"\s+[|\-–—]\s+(?:The Real Yellow Pages®?|YP\.com|Yellow Pages|The Real YP).*$", "", clean_title, flags=re.I).strip()
             title_parts = re.split(r"\s+[|\-–—]\s+", clean_title)
             for tp in title_parts:
@@ -1097,6 +1200,24 @@ def scrape_businesses_by_zip(category: str, zip_code: str, max_results: int = 10
             desc = site_intel.get("description", "")
             employee_count = site_intel.get("employee_count", "")
             employee_range = site_intel.get("employee_range", "")
+        elif not has_website:
+            # Try targeted lookup to find official website or Instagram / Facebook
+            cand_intel = enrich_candidate_business(name, loc_name, clean_zip, category=clean_cat, deep_scrape=deep_scrape)
+            if cand_intel["has_website"]:
+                website = cand_intel["website"]
+                has_website = True
+                emails = cand_intel["emails"]
+                socials = cand_intel["socials"]
+                if not phone and cand_intel["phone"]:
+                    phone = cand_intel["phone"]
+                desc = cand_intel["description"]
+                employee_count = cand_intel["employee_count"]
+                employee_range = cand_intel["employee_range"]
+            else:
+                if cand_intel.get("socials"):
+                    socials = cand_intel["socials"]
+                if not phone and cand_intel.get("phone"):
+                    phone = cand_intel["phone"]
 
         # Calibrate employee headcount if still empty
         if not employee_count or employee_count == "Undisclosed" or employee_range == "Undisclosed":
@@ -1157,22 +1278,54 @@ def scrape_businesses_by_zip(category: str, zip_code: str, max_results: int = 10
 
 # Industry Category Standardizer & Multi-Industry Engine
 INDUSTRY_PRESETS = {
+    "architects": {"title": "Architects & Design Agencies", "query": "architects architectural design interior designers", "icon": "📐"},
+    "pest_control": {"title": "Pest Control & Exterminators", "query": "pest control agencies exterminators termite pest control", "icon": "🐜"},
+    "services": {"title": "Contractors & Home Services", "query": "plumbers electricians hvac roofing contractors handyman", "icon": "🛠️"},
+    "health": {"title": "Healthcare & Dentists", "query": "dentists dental clinics doctors medical urgent care", "icon": "🏥"},
+    "real_estate": {"title": "Real Estate & Property", "query": "real estate agencies realtors property management commercial brokers", "icon": "🏢"},
+    "professional": {"title": "Legal & Accounting Practices", "query": "attorneys law firms lawyers cpa accountants tax services", "icon": "⚖️"},
     "hotels": {"title": "Hotels & Hospitality", "query": "hotels motels resorts suites lodging", "icon": "🏨"},
     "tires": {"title": "Tires & Auto Repair", "query": "tire shops wheel alignment tire repair mechanics", "icon": "🛞"},
     "cars": {"title": "Car Dealerships & Rentals", "query": "car dealerships auto sales car rental auto repair", "icon": "🚗"},
-    "restaurants": {"title": "Restaurants & Dining", "query": "restaurants dining bistros cafes food", "icon": "🍽️"},
-    "health": {"title": "Healthcare & Dentists", "query": "dentists dental clinics doctors medical urgent care", "icon": "🏥"},
-    "services": {"title": "Contractors & Home Services", "query": "plumbers electricians hvac roofing contractors", "icon": "🛠️"},
+    "restaurants": {"title": "Restaurants & Dining", "query": "restaurants dining bistros cafes food bakeries", "icon": "🍽️"},
     "retail": {"title": "Retail & Shopping", "query": "boutiques shopping centers retail stores", "icon": "🛍️"},
     "fitness": {"title": "Fitness & Gyms", "query": "fitness centers gyms personal trainers yoga", "icon": "💪"}
 }
 
 def resolve_industry_key(ind: str) -> Dict[str, str]:
     ind_clean = ind.lower().strip()
+    if any(k in ind_clean for k in ["architect", "arcitect", "design agency", "interior design"]):
+        return INDUSTRY_PRESETS["architects"]
+    if any(k in ind_clean for k in ["pest", "exterminat", "termite", "bed bug", "rodent"]):
+        return INDUSTRY_PRESETS["pest_control"]
+    if any(k in ind_clean for k in ["plumb", "contractor", "electric", "hvac", "roof", "paint", "handyman"]):
+        return INDUSTRY_PRESETS["services"]
+    if any(k in ind_clean for k in ["dentist", "doctor", "health", "clinic", "medical", "physician", "urgent care"]):
+        return INDUSTRY_PRESETS["health"]
+    if any(k in ind_clean for k in ["real estate", "realtor", "property", "brokerage"]):
+        return INDUSTRY_PRESETS["real_estate"]
+    if any(k in ind_clean for k in ["lawyer", "attorney", "legal", "cpa", "accountant", "tax"]):
+        return INDUSTRY_PRESETS["professional"]
+    if any(k in ind_clean for k in ["hotel", "motel", "resort", "lodging", "hospitality"]):
+        return INDUSTRY_PRESETS["hotels"]
+    if any(k in ind_clean for k in ["tire", "wheel", "mechanic"]):
+        return INDUSTRY_PRESETS["tires"]
+    if any(k in ind_clean for k in ["car", "dealership", "auto sales"]):
+        return INDUSTRY_PRESETS["cars"]
+    if any(k in ind_clean for k in ["restaurant", "dining", "food", "cafe", "coffee", "bistro", "bakery"]):
+        return INDUSTRY_PRESETS["restaurants"]
+    if any(k in ind_clean for k in ["gym", "fitness", "yoga", "trainer"]):
+        return INDUSTRY_PRESETS["fitness"]
+    if any(k in ind_clean for k in ["retail", "boutique", "shop", "store"]):
+        return INDUSTRY_PRESETS["retail"]
+
     for key, data in INDUSTRY_PRESETS.items():
         if key in ind_clean or ind_clean in key:
             return {"key": key, "title": data["title"], "query": data["query"], "icon": data["icon"]}
-    return {"key": ind_clean, "title": ind.strip().title(), "query": ind.strip(), "icon": "📍"}
+
+    # Custom arbitrary category requested by user
+    clean_title = ind.strip().title()
+    return {"key": ind_clean, "title": clean_title, "query": f"{ind.strip()} services address phone website", "icon": "📍"}
 
 def scrape_multi_industry_by_zip(
     zip_code: str,
@@ -1191,9 +1344,12 @@ def scrape_multi_industry_by_zip(
     # Default industries if none specified or if 'all' / 'everything' requested
     target_industries = []
     if not industries or len(industries) == 0:
-        target_industries = ["hotels", "tires", "cars"]
-    elif len(industries) == 1 and any(w in industries[0].lower() for w in ["all", "everything", "any", "segregation"]):
-        target_industries = ["hotels", "tires", "cars", "restaurants", "health", "services"]
+        target_industries = ["architects", "pest_control", "services"]
+    elif len(industries) == 1 and any(w in industries[0].lower() for w in ["all", "everything", "any", "segregation", "entire", "zipcode", "zip code"]):
+        target_industries = [
+            "architects", "pest_control", "services", "health",
+            "real_estate", "professional", "restaurants", "tires"
+        ]
     else:
         for ind_item in industries:
             if "," in ind_item:

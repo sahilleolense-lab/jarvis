@@ -307,7 +307,8 @@ def is_valid_business_name(name: str, category: str = "", city: str = "", zip_co
         "tire installers near", "midas stores near", "landline providers in", "contact information",
         "idhs:", "lake in the hills plumbers", "urgent dental care near", "a/c contractors near",
         "compare the top", "compare top", "compare prices", "looking for", "welcome to", "free quote",
-        "last updated", "updated "
+        "last updated", "updated ", "category:", "category ", "best architects", "best pest control",
+        "pest control in", "architects in", "pest control for", "exterminators in"
     ]
     for pref in blacklist_prefixes:
         if nm_lower.startswith(pref) or f" {pref}" in nm_lower:
@@ -319,7 +320,9 @@ def is_valid_business_name(name: str, category: str = "", city: str = "", zip_co
         "compare prices", "free cancellation", "schedule an appointment", "new patients welcome",
         "office locator", "services locator", "warehouse", "click here", "read more", "same-day appointments",
         "hotel offer", "near you", "near me", "in my area", "for sale in", "located at", "last updated",
-        "better business bureau", "bbb.org", "chamber of commerce", "homeowners association", "city hall"
+        "better business bureau", "bbb.org", "chamber of commerce", "homeowners association", "city hall",
+        "mapquest", "yellow pages", "yellowpages", "yp.com", "the real yp", "superpages", "dexknows",
+        "angi", "angieslist", "thumbtack", "houzz", "homeadvisor", "porch.com", "nextdoor", "category:"
     ]
     for term in blacklist_contains:
         if term in nm_lower:
@@ -327,12 +330,14 @@ def is_valid_business_name(name: str, category: str = "", city: str = "", zip_co
 
     if "zip code" in nm_lower or "zipcode" in nm_lower or (zip_code and str(zip_code) in nm):
         return False
-    if re.match(r"^(?:hotels?|motels?|restaurants?|plumbers?|auto repair|dentists?|doctors?|cars?|lawyers?|services?)\s+(?:in|near|around)\s+", nm_lower):
+    if re.match(r"^(?:hotels?|motels?|restaurants?|plumbers?|auto repair|dentists?|doctors?|cars?|lawyers?|services?|architects?|pest control|exterminators?)\s+(?:in|near|around|for)\s+", nm_lower):
         return False
 
     generic_words = [
         "plumbers", "plumbing", "hotels", "cars", "restaurants", "dentists", "full dental",
-        "local plumbing", "coffee shops provider", "best coffee & cafe", "services", "auto repair"
+        "local plumbing", "coffee shops provider", "best coffee & cafe", "services", "auto repair",
+        "architects", "architecture", "pest control", "exterminators", "pest control services",
+        "pest control agencies", "architectural services", "mapquest"
     ]
     if nm_lower in generic_words:
         return False
@@ -378,6 +383,11 @@ def save_business_lead(lead: Dict[str, Any]) -> int:
     employee_count = str(lead.get("employee_count") or ("Undisclosed" if has_website else "No Website / Map Only")).strip()
     employee_range = str(lead.get("employee_range") or ("Undisclosed" if has_website else "No Website")).strip()
 
+    phone_val = lead.get("phone", "").strip()
+    digits = re.sub(r'\D', '', phone_val)
+    if digits and len(set(digits)) <= 2 and len(digits) >= 7:
+        phone_val = "Available via Maps"
+
     cursor.execute("""
     INSERT INTO business_leads (
         zip_code, category, name, address, phone, website,
@@ -389,7 +399,7 @@ def save_business_lead(lead: Dict[str, Any]) -> int:
         lead.get("category", "").strip(),
         biz_name,
         lead.get("address", "").strip(),
-        lead.get("phone", "").strip(),
+        phone_val,
         website_val,
         emails,
         socials,

@@ -150,6 +150,15 @@ async def remove_memory(key: str):
 # ==================== BUSINESS LEAD SCRAPER & GEOSPATIAL MAPS ====================
 @app.post("/api/scraper/businesses")
 async def run_business_scraper(req: ScraperRequest):
+    cat_lower = req.category.lower().strip()
+    if "," in req.category or cat_lower in ["all", "everything", "all categories", "entire zipcode", "entire zip"]:
+        inds = [p.strip() for p in req.category.split(",") if p.strip()] if "," in req.category else ["all"]
+        return scrape_multi_industry_by_zip(
+            zip_code=req.zip_code,
+            industries=inds,
+            limit_per_industry=req.limit or 5,
+            deep_scrape=req.deep_scrape if req.deep_scrape is not None else True
+        )
     result = scrape_businesses_by_zip(
         category=req.category,
         zip_code=req.zip_code,
@@ -164,7 +173,7 @@ async def run_business_scraper(req: ScraperRequest):
 async def run_multi_industry_scraper(req: MultiIndustryScraperRequest):
     result = scrape_multi_industry_by_zip(
         zip_code=req.zip_code,
-        industries=req.industries or ["hotels", "tires", "cars"],
+        industries=req.industries or ["architects", "pest_control", "services"],
         limit_per_industry=req.limit_per_industry or 3,
         deep_scrape=req.deep_scrape if req.deep_scrape is not None else True
     )
