@@ -1,5 +1,10 @@
 # 🤖 J.A.R.V.I.S. // Stark Industries Mark LXXXV System
 
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%26%20WebSocket-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![SQLite](https://img.shields.io/badge/SQLite-Local_Vault-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](./Dockerfile)
+
 > **Just A Rather Very Intelligent System**  
 > An autonomous, full-stack AI assistant featuring a Cybernetic Holographic HUD, multi-tier reasoning engine, zero-API-cost Google Maps & Yellow Pages lead scraper, and an autonomous mass cold email campaign studio.
 
@@ -104,7 +109,8 @@ jarvis/
 
 ### 1. Setup Backend Environment
 ```bash
-cd backend
+git clone https://github.com/sahilleolense-lab/jarvis.git
+cd jarvis/backend
 
 # Create and activate a clean virtual environment
 python3 -m venv venv
